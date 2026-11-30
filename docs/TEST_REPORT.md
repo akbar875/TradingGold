@@ -228,6 +228,9 @@ terminal. Tes ownership dan retcode mengikuti AU-014.
 
 ## AU-011 — rencana entry, SL dan TP, 30 November 2026
 
+[PR #43](https://github.com/akbar875/TradingGold/pull/43), implementasi
+`f19963b`. Hasil CI ada di [checks PR](https://github.com/akbar875/TradingGold/pull/43/checks).
+
 `scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14 dan
 **178 tes**. Ruff, format, mypy, doctor offline, dan hash enam baseline lulus.
 

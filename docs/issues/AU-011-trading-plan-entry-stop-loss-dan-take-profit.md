@@ -5,7 +5,7 @@
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-010
 - Publication: [GitHub #11](https://github.com/akbar875/TradingGold/issues/11)
-- PR/commit: lihat riwayat Git untuk implementasi AU-011.
+- PR/commit: [PR #43](https://github.com/akbar875/TradingGold/pull/43), implementasi `f19963b`.
 
 ## Latar belakang
 
