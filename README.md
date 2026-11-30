@@ -5,8 +5,9 @@ Fondasi pengembangan Aurum v3 untuk XAUUSD pada MetaTrader 5 Windows.
 
 Default `SIGNAL_ONLY=true`, `AutoTrade=false`, `DemoOnly=true`. EA
 menampilkan snapshot indikator M15/H1/H4, market regime, dan hasil diagnostik
-setup M15. Kandidat teknikal BUY/SELL memiliki ID dan skor heuristik beserta
-rincian komponennya. Aksi entry selalu `WAIT` dengan alasan yang diurutkan.
+setup M15. Kandidat teknikal BUY/SELL memiliki ID dan rincian skor heuristik.
+Jika kalkulasi lolos, EA menampilkan zona entry, SL, TP tunggal, R:R estimasi,
+dan waktu kedaluwarsa. Aksi entry selalu `WAIT` dengan alasan yang diurutkan.
 Python, dashboard, dan EA fondasi ini tidak memiliki jalur order.
 Lihat [aturan strategi](docs/STRATEGY_RULES.md).
 

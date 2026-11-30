@@ -2,6 +2,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cfloat>
 #include <cstdio>
 #include <limits>
 #include <string>
@@ -168,6 +169,10 @@ int CopyBuffer(int handle, int buffer, int shift, int count, double (&values)[1]
 bool MathIsValidNumber(double value) { return std::isfinite(value); }
 double MathMin(double left, double right) { return std::min(left, right); }
 double MathMax(double left, double right) { return std::max(left, right); }
+double MathAbs(double value) { return std::abs(value); }
+double MathRound(double value) { return std::round(value); }
+double MathCeil(double value) { return std::ceil(value); }
+double MathFloor(double value) { return std::floor(value); }
 
 template <typename T> void ZeroMemory(T &value) { value = {}; }
 
@@ -280,6 +285,7 @@ string EnumToString(AurumSetupClaim value) {
 }
 
 #include "Aurum/Signals.mqh"
+#include "Aurum/TradePlan.mqh"
 
 template <std::size_t Size>
 int CopyBuffer(int handle, int buffer, int shift, int count, double (&values)[Size]) {
@@ -922,6 +928,114 @@ void CheckSignalIdentity() {
     assert(AurumSignalScope(42, "a1:", "b") != AurumSignalScope(42, "a", "1:b"));
 }
 
+void CheckTradePlan() {
+    SetupFixture input(false);
+    constexpr AurumPlanSettings defaults{0.20, 2.0, 0.0, 30};
+    constexpr AurumPlanBroker broker_defaults{0.01, 0.05, 10, 10};
+    AurumPlanSettings settings = defaults;
+    AurumPlanBroker broker = broker_defaults;
+    AurumTradePlan plan{};
+    auto candidate = input.Evaluate();
+    const auto evaluate = [&](datetime now) {
+        return AurumEvaluateTradePlan(input.snapshot, candidate, input.history, input.settings,
+                                      settings, broker, input.tick, now, plan);
+    };
+    const auto expect_wait = [&](AurumPlanStatus expected) {
+        plan.entry = 100;
+        plan.expires_at = 1;
+        plan.take_profit = 110;
+        assert(evaluate(input.tick.time) == expected);
+        assert(plan.entry == 0 && plan.expires_at == 0 && plan.take_profit == 0 && plan.net_rr == 0);
+    };
+    const auto near = [](double actual, double expected) { assert(std::abs(actual - expected) < 1e-9); };
+
+    assert(evaluate(input.tick.time) == PLAN_VALID);
+    near(plan.entry, input.tick.ask);
+    near(plan.zone_low, 100.0);
+    near(plan.zone_high, 101.5);
+    near(plan.stop_loss, 99.65);
+    near(plan.take_profit, 104.85);
+    near(plan.spread, 0.125);
+    assert(plan.net_rr >= 2.0 && plan.expires_at == input.tick.time + 30 && plan.obstacle_close_price == 0);
+
+    input.history.bars[3].high = 106.0;
+    input.history.bars[8].high = 105.1;
+    input.history.bars[17] = {input.snapshot.decision_time, 103, 104, 1, 103, 0};
+    assert(evaluate(input.tick.time) == PLAN_VALID);
+    near(plan.obstacle_close_price, 105.1);
+    settings.round_trip_cost_price = 0.05;
+    assert(evaluate(input.tick.time) == PLAN_VALID);
+    near(plan.take_profit, 105.0);
+    near(plan.net_rr, (105.0 - input.tick.ask - 0.05) / (input.tick.ask - 99.65 + 0.05));
+    input.history.bars[8].high = 105.0; // After grid rounding TP would sit on the pivot.
+    expect_wait(PLAN_RR_TOO_LOW);
+    settings = defaults;
+    input.history.bars[8].high = 104.0;
+    expect_wait(PLAN_RR_TOO_LOW);
+    input.history.bars[3].high = input.history.bars[8].high = 102.0;
+
+    input.settings.max_stop_atr = 1.71; // Setup's raw risk passes. Buffer alone fits. Final tick risk fails.
+    assert(input.Evaluate().reason == SETUP_CONFIRMED);
+    expect_wait(PLAN_STOP_DISTANCE);
+    input.settings = setup_defaults;
+    broker.stops_points = 161; // Entry-to-stop is 1.725. Broker measures 1.60 from Bid.
+    expect_wait(BROKER_STOP_INVALID);
+    broker.stops_points = 160;
+    assert(evaluate(input.tick.time) == PLAN_VALID);
+    broker.freeze_points = 160;
+    expect_wait(BROKER_STOP_INVALID);
+    broker = broker_defaults;
+    broker.tick_size = std::numeric_limits<double>::quiet_NaN();
+    expect_wait(PLAN_BROKER_DATA_INVALID);
+    broker = broker_defaults;
+    settings.round_trip_cost_price = -1;
+    expect_wait(PLAN_INPUT_INVALID);
+    settings = defaults;
+
+    assert(evaluate(input.tick.time - 1) == PLAN_QUOTE_STALE);
+    assert(evaluate(input.tick.time + 29) == PLAN_VALID);
+    assert(evaluate(input.tick.time + 30) == PLAN_QUOTE_STALE && plan.entry == 0);
+    input.tick.time = input.snapshot.decision_time + 899;
+    assert(evaluate(input.tick.time) == PLAN_VALID && plan.expires_at == input.tick.time + 1);
+    assert(evaluate(input.tick.time + 1) == PLAN_QUOTE_STALE && plan.entry == 0);
+    input.tick.ask = 101.55;
+    expect_wait(PLAN_ENTRY_OUTSIDE_ZONE);
+    input.tick.ask = 101.375;
+    input.tick.bid = candidate.invalidation;
+    expect_wait(PLAN_ENTRY_OUTSIDE_ZONE);
+    input.tick.bid = input.tick.ask + 0.01;
+    expect_wait(PLAN_INPUT_INVALID);
+
+    input = SetupFixture(true);
+    input.Mirror();
+    candidate = input.Evaluate();
+    assert(candidate.kind == BREAKOUT_RETEST && candidate.action == SETUP_SELL);
+    input.history.bars[3].low = 94.0;
+    assert(evaluate(input.tick.time) == PLAN_VALID);
+    near(plan.entry, input.tick.bid);
+    near(plan.stop_loss, 100.45);
+    near(plan.take_profit, 94.95);
+    near(plan.obstacle_close_price, 94.125);
+    broker.stops_points = 171; // SELL stops distance uses Ask.
+    expect_wait(BROKER_STOP_INVALID);
+    broker = broker_defaults;
+    input.history.bars[0].time -= 900;
+    expect_wait(PLAN_INPUT_INVALID);
+    input.history.bars[0].time += 900;
+    ++candidate.bar_time;
+    expect_wait(PLAN_INPUT_INVALID);
+
+    AurumSignalResult signal{};
+    AurumAddSignalReason(signal, "ENGINE_NOT_IMPLEMENTED");
+    AurumAddSignalBlock(signal, "PLAN_RR_TOO_LOW");
+    ExpectSignalReasons(signal, {"PLAN_RR_TOO_LOW"});
+    signal = {};
+    AurumAddSignalReason(signal, "NEWS_UNKNOWN");
+    AurumAddSignalReason(signal, "AI_UNAVAILABLE");
+    AurumAddSignalBlock(signal, "PLAN_RR_TOO_LOW");
+    ExpectSignalReasons(signal, {"NEWS_UNKNOWN", "AI_UNAVAILABLE", "PLAN_RR_TOO_LOW"});
+}
+
 int main() {
     CheckSnapshot();
     CheckFailuresAndRetry();
@@ -933,4 +1047,5 @@ int main() {
     CheckSignalScoring();
     CheckSignalGatesAndClaims();
     CheckSignalIdentity();
+    CheckTradePlan();
 }

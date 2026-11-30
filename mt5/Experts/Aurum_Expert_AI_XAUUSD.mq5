@@ -1,9 +1,10 @@
 #property strict
 #property version "3.00"
-#property description "Diagnostik sinyal closed-bar, skor heuristik dan reason codes."
+#property description "Diagnostik sinyal closed-bar dan rencana entry, SL, TP."
 
 #include <Aurum/Status.mqh>
 #include <Aurum/Signals.mqh>
+#include <Aurum/TradePlan.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -36,10 +37,15 @@ input double InpSetupZoneAtr = 0.30;
 input double InpSetupMinBreakoutBodyRatio = 0.60;
 input double InpSetupMaxChaseAtr = 1.50;
 input double InpSetupMaxStopAtr = 3.00;
+input double InpPlanStopBufferAtr = 0.20;
+input double InpPlanMinRR = 2.0;
+input double InpPlanRoundTripCostPrice = 0.0;
+input int InpPlanMaxQuoteAgeSeconds = 30;
 
 AurumIndicators Indicators;
 AurumRegimeSettings RegimeSettings;
 AurumSetupSettings SetupSettings;
+AurumPlanSettings PlanSettings;
 string SetupClaimPath;
 datetime LastSetupClaim;
 
@@ -86,6 +92,15 @@ int OnInit()
       Print("SETUP_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
      }
+   PlanSettings.stop_buffer_atr=InpPlanStopBufferAtr;
+   PlanSettings.min_rr=InpPlanMinRR;
+   PlanSettings.round_trip_cost_price=InpPlanRoundTripCostPrice;
+   PlanSettings.max_quote_age_seconds=InpPlanMaxQuoteAgeSeconds;
+   if(!AurumValidPlanSettings(PlanSettings))
+     {
+      Print("PLAN_SETTINGS_INVALID");
+      return INIT_PARAMETERS_INCORRECT;
+     }
    if(!AurumValidIndicatorPeriods(periods))
      {
       Print("INDICATOR_PERIOD_INVALID: gunakan periode positif dan fast < slow.");
@@ -103,19 +118,17 @@ int OnInit()
   }
 
 AurumIndicatorStatus ReadSetup(const AurumIndicatorSnapshot &snapshot,const AurumRegimeResult &regime,
-                               AurumSetupResult &result)
+                               AurumSetupHistory &history,MqlTick &quote,AurumSetupResult &result)
   {
    ZeroMemory(result);
    result.reason=SETUP_REGIME_BLOCKED;
    if(regime.direction==REGIME_DIRECTION_BLOCKED)
       return INDICATORS_READY;
-   AurumSetupHistory history;
    const int count=SetupSettings.key_lookback+SetupSettings.max_retest_bars+2;
    const AurumIndicatorStatus status=Indicators.ReadSetupHistory(snapshot,count,history);
    if(status!=INDICATORS_READY)
       return status;
 
-   MqlTick quote;
    long chart_mode;
    if(!SymbolInfoInteger(_Symbol,SYMBOL_CHART_MODE,chart_mode) || chart_mode!=SYMBOL_CHART_MODE_BID ||
       !SymbolInfoTick(_Symbol,quote))
@@ -155,11 +168,42 @@ string SignalCandidate(const AurumSignalResult &result,const string separator)
    return text;
   }
 
-void RecordSignalDiagnostic(const string scope,AurumSignalResult &result)
+AurumPlanStatus ReadTradePlan(const AurumIndicatorSnapshot &snapshot,const AurumSignalResult &signal,
+                             const AurumSetupHistory &history,const MqlTick &quote,AurumTradePlan &plan)
+  {
+   if(signal.technical_score<0)
+      return PLAN_NOT_EVALUATED;
+   AurumPlanBroker broker;
+   if(!SymbolInfoDouble(_Symbol,SYMBOL_POINT,broker.point) ||
+      !SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE,broker.tick_size) ||
+      !SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL,broker.stops_points) ||
+      !SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL,broker.freeze_points))
+      return PLAN_BROKER_DATA_INVALID;
+   return AurumEvaluateTradePlan(snapshot,signal.candidate,history,SetupSettings,PlanSettings,broker,quote,
+                                 TimeTradeServer(),plan);
+  }
+
+string TradePlanText(const AurumSignalResult &signal,const AurumPlanStatus status,const AurumTradePlan &plan)
+  {
+   if(signal.technical_score<0 || status==PLAN_NOT_EVALUATED)
+      return "";
+   if(status!=PLAN_VALID)
+      return "Plan: "+EnumToString(status);
+   const string obstacle=plan.obstacle_close_price>0 ? DoubleToString(plan.obstacle_close_price,_Digits) : "none";
+   return StringFormat("Plan indicative MARKET | Entry %s zone %s..%s | SL %s | TP %s | Net R:R %s | "+
+                       "Pivot %s | Spread %s | Est. extra cost %s | Expires %s (server)",
+                       DoubleToString(plan.entry,_Digits),DoubleToString(plan.zone_low,_Digits),
+                       DoubleToString(plan.zone_high,_Digits),DoubleToString(plan.stop_loss,_Digits),
+                       DoubleToString(plan.take_profit,_Digits),DoubleToString(plan.net_rr,4),obstacle,
+                       DoubleToString(plan.spread,_Digits),DoubleToString(plan.round_trip_cost_price,8),
+                       TimeToString(plan.expires_at,TIME_DATE|TIME_SECONDS));
+  }
+
+void RecordSignalDiagnostic(const string scope,AurumSignalResult &result,const string plan_text)
   {
    if(AurumClaimSignalDiagnostic(scope,(bool)MQLInfoInteger(MQL_TESTER),SetupClaimPath,LastSetupClaim,result))
       Print("SETUP_CONFIRMED | ",_Symbol," | ",TimeToString(result.candidate.bar_time,TIME_DATE|TIME_MINUTES),
-            " (server) | ",SignalReasons(result)," | ",SignalCandidate(result," | "));
+            " (server) | ",SignalReasons(result)," | ",SignalCandidate(result," | ")," | ",plan_text);
   }
 
 void OnTick()
@@ -180,10 +224,12 @@ void OnTick()
    const string regime_line=StringFormat("\nRegime: %s | %s | %s",EnumToString(regime.regime),
                                          EnumToString(regime.direction),EnumToString(regime.reason));
    AurumSetupResult setup;
+   AurumSetupHistory history;
+   MqlTick quote;
    ZeroMemory(setup);
    AurumIndicatorStatus setup_status=status;
    if(status==INDICATORS_READY)
-      setup_status=ReadSetup(snapshot,regime,setup);
+      setup_status=ReadSetup(snapshot,regime,history,quote,setup);
 
    AurumSignalResult signal;
    const string latest_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
@@ -199,10 +245,23 @@ void OnTick()
       Comment(header,SignalReasons(signal),regime_line);
       return;
      }
-   RecordSignalDiagnostic(scope,signal);
+   AurumTradePlan plan;
+   ZeroMemory(plan);
+   const AurumPlanStatus plan_status=ReadTradePlan(snapshot,signal,history,quote,plan);
+   if(AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)!=scope ||
+      iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time)
+     {
+      Comment(header,"WAIT | PLAN_CONTEXT_CHANGED | SIGNAL ONLY");
+      return;
+     }
+   if(plan_status!=PLAN_VALID && plan_status!=PLAN_NOT_EVALUATED)
+      AurumAddSignalBlock(signal,EnumToString(plan_status));
+   RecordSignalDiagnostic(scope,signal,TradePlanText(signal,plan_status,plan));
 
    const string candidate=SignalCandidate(signal,"\n");
+   const string plan_text=TradePlanText(signal,plan_status,plan);
    Comment(header,SignalReasons(signal),regime_line,candidate=="" ? "" : "\n"+candidate,
+           plan_text=="" ? "" : "\n"+plan_text,
            "\nBar open (waktu server) M15 ",TimeToString(snapshot.m15_open,TIME_DATE|TIME_MINUTES),
            " | H1 ",TimeToString(snapshot.h1_open,TIME_DATE|TIME_MINUTES),
            " | H4 ",TimeToString(snapshot.h4_open,TIME_DATE|TIME_MINUTES),

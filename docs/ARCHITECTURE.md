@@ -16,7 +16,8 @@ JSON dan mengonversi spread points memakai point simbol. Offline mode
 tidak menginisialisasi MT5. EA membaca snapshot indikator M15/H1/H4 dari terminal
 MT5, mengklasifikasikan market regime, mengevaluasi setup M15, dan menampilkan
 aksi WAIT dengan alasan terurut. Kandidat teknikal memiliki ID dan rincian skor
-heuristik. Dashboard menampilkan empty states.
+heuristik. EA menghitung rencana indikatif entry, SL, dan TP memakai snapshot
+yang sama, quote Bid/Ask, dan properti simbol. Dashboard menampilkan empty states.
 
 ## Kontrak dan peta pengembangan
 
@@ -32,7 +33,7 @@ heuristik. Dashboard menampilkan empty states.
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Snapshot indikator M15/H1/H4, filter regime, evaluasi setup, skor teknikal, reason codes, dan deduplikasi event | AU-007 sampai AU-010, verifikasi offline. Rencana entry, risiko, eksekusi, dan integrasi AI mengikuti AU-011 sampai AU-016 dan AU-022. |
+| mt5/Experts dan Include | Snapshot indikator M15/H1/H4, filter regime, setup, skor teknikal, reason codes, deduplikasi event, dan rencana entry/SL/TP indikatif | AU-007 sampai AU-011, verifikasi offline. Sizing, risiko akun, eksekusi, dan integrasi AI mengikuti AU-012 sampai AU-016 dan AU-022. |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong

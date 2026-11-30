@@ -35,6 +35,14 @@ void AurumAddSignalReason(AurumSignalResult &result,const string reason)
       result.reasons[result.reason_count++]=reason;
   }
 
+void AurumAddSignalBlock(AurumSignalResult &result,const string reason)
+  {
+   if(result.reason_count==1 && result.reasons[0]=="ENGINE_NOT_IMPLEMENTED")
+      result.reasons[0]=reason;
+   else
+      AurumAddSignalReason(result,reason);
+  }
+
 void AurumClearCandidate(AurumSignalResult &result)
   {
    ZeroMemory(result.candidate);
@@ -221,10 +229,7 @@ bool AurumClaimSignalDiagnostic(const string scope,const bool tester,string &cur
       return true;
    if(claim==SETUP_STATE_UNAVAILABLE)
       AurumClearCandidate(result);
-   if(result.reason_count==1 && result.reasons[0]=="ENGINE_NOT_IMPLEMENTED")
-      result.reasons[0]=EnumToString(claim);
-   else
-      AurumAddSignalReason(result,EnumToString(claim));
+   AurumAddSignalBlock(result,EnumToString(claim));
    return false;
   }
 
