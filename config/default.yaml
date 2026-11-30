@@ -19,6 +19,7 @@ max_margin_use_percent: 15.0
 max_consecutive_losses: 3
 break_even_at_r: 1.0
 trailing_start_r: 1.5
+# Default referensi bersama. EA membaca input/preset MT5 secara terpisah.
 max_stop_distance_atr: 3.0
 min_planned_rr: 2.0
 partial_tp: false

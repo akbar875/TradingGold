@@ -226,6 +226,23 @@ Compile MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`, runner exit 2,
 **NOT RUN** karena terminal tidak tersedia. Fixture offline memakai stub
 terminal. Tes ownership dan retcode mengikuti AU-014.
 
+## AU-011 — rencana entry, SL dan TP, 30 November 2026
+
+`scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14 dan
+**178 tes**. Ruff, format, mypy, doctor offline, dan hash enam baseline lulus.
+
+Fixture C++ menjalankan evaluator `TradePlan.mqh` bersama setup MQL5 dengan
+stub terminal. Kasus positif mencakup BUY pullback dan SELL breakout, level
+SL/TP pada grid dengan tick size berbeda dari point, serta R:R bersih dengan
+biaya tambahan. Kasus penolakan mencakup stop/freeze dari Bid/Ask yang tepat,
+SL final di luar batas ATR, TP di pivot, quote basi, quote terbalik, entry
+keluar zona, dan data tidak valid. Fixture juga menguji reset hasil, tidak
+membaca bar di luar jendela, serta urutan gate WAIT. Tes safety memeriksa
+default pada preset, parity ambang bersama, dan ketiadaan API order.
+
+Compile MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester,
+panel/Journal native dan demo **NOT RUN** karena terminal tidak tersedia.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

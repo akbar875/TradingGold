@@ -175,3 +175,54 @@ gagal menghasilkan `SETUP_STATE_UNAVAILABLE` dan mengosongkan kandidat. Jika
 proses terhenti setelah timestamp tersimpan dan sebelum penulisan Journal,
 event bisa terlewat. Strategy Tester memakai memori per run. State eksekusi dan
 rekonsiliasi order mengikuti AU-014.
+
+## Rencana entry, SL dan TP AU-011
+
+`TradePlan.mqh` menghitung plan indikatif MARKET per kandidat dan per tick.
+Panel mengaitkan plan dengan ID, arah, setup, dan regime dari evaluasi sinyal.
+Zona berasal dari batas invalidation/toleransi level AU-009 dan batas chase.
+Zona BUY dikonversi ke sisi Ask pada batas struktur. Entry BUY memakai Ask,
+entry SELL memakai Bid. Batas invalidation tetap eksklusif. Plan berlaku untuk
+entry yang dihitung pada tick tersebut. Setiap tick menghitung ulang plan.
+Waktu kedaluwarsa adalah waktu yang lebih awal antara akhir interval M15
+setelah keputusan dan akhir umur quote. Panel diperbarui pada tick berikutnya.
+Umur quote memakai estimasi waktu server terminal melalui `TimeTradeServer()`.
+
+| Input EA dan preset | Default | Aturan |
+|---|---:|---|
+| `InpPlanStopBufferAtr` | 0.20 | Buffer positif memakai rata-rata delapan ATR M15 sebelum bar keputusan |
+| `InpSetupMaxStopAtr` | 3.00 | Ambang untuk jarak ke invalidation mentah dan jarak ke SL final |
+| `InpPlanMinRR` | 2.0 | Ambang minimal R:R setelah biaya dan pembulatan, nilai input ≥ 2.0 |
+| `InpPlanRoundTripCostPrice` | 0.0 | Biaya tambahan pulang-pergi per unit dalam satuan harga, ≥ 0. Nol berarti estimasi hanya mencerminkan spread dari quote |
+| `InpPlanMaxQuoteAgeSeconds` | 30 | Umur quote maksimum eksklusif, input 1–900 detik |
+
+SL di luar invalidation candle sentuh ditambah buffer ATR. Karena candle
+berbasis Bid, level keluar SELL diterjemahkan ke Ask dengan spread saat plan
+dihitung. SL dibulatkan menjauh dari entry pada `SYMBOL_TRADE_TICK_SIZE`.
+Jarak SL final dari entry wajib dalam ambang ATR. Validasi broker mengukur
+jarak SL dan TP dari Bid untuk BUY atau Ask untuk SELL. Stop level inklusif,
+dan plan memakai batas freeze nonnol secara konservatif dan eksklusif.
+Kedua nilai broker dikonversi dari points memakai `SYMBOL_POINT`.
+
+TP mengambil tick pertama yang memenuhi ambang R:R bersih. R:R dihitung
+sebagai `(jarak entry ke TP − biaya tambahan) / (jarak entry ke SL + biaya tambahan)`.
+Entry dan harga keluar sudah memakai sisi quote yang sesuai. Level pembatas
+adalah pivot tiga candle tertutup terdekat di depan close keputusan, diambil
+dari jendela setup AU-009. Pivot harus lebih ekstrem daripada kedua tetangganya.
+TP pada grid tick harus berada sebelum level tersebut.
+Jika tidak ada pivot, target mengikuti ambang R:R. Jika ruang sebelum pivot
+tidak cukup setelah pembulatan, keluaran `PLAN_RR_TOO_LOW`. Estimasi memakai
+spread saat ini dan biaya tambahan konfigurasi, dengan spread masa depan dan
+perubahan harga aktual berada di luar estimasi ini.
+
+Input atau data broker invalid, quote basi, entry keluar zona, SL terlalu
+jauh, atau jarak broker invalid menghasilkan reason code plan tanpa harga
+plan. Jika masih ada kandidat teknikal, alasan plan muncul bersama gate yang
+relevan. `NEWS_UNKNOWN` dan `AI_UNAVAILABLE` ketika diwajibkan tetap memblokir
+entry. Journal mencatat hasil plan dari evaluasi kandidat pertama yang berhasil
+diklaim pada bar tersebut. Panel memperbarui hasil pada tick berikutnya tanpa
+mengulang event Journal. Aksi entry selalu `WAIT` pada fondasi ini.
+
+AU-012 menghitung lot dan margin. AU-014 menangani revalidasi pada tick
+eksekusi serta proteksi order di server. Partial TP mengikuti AU-015.
+Lihat [aturan jarak MetaQuotes](https://www.mql5.com/en/book/automation/symbols/symbols_spreads_levels).

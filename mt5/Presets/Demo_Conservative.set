@@ -30,3 +30,7 @@ InpSetupZoneAtr=0.30
 InpSetupMinBreakoutBodyRatio=0.60
 InpSetupMaxChaseAtr=1.50
 InpSetupMaxStopAtr=3.00
+InpPlanStopBufferAtr=0.20
+InpPlanMinRR=2.0
+InpPlanRoundTripCostPrice=0.0
+InpPlanMaxQuoteAgeSeconds=30

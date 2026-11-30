@@ -55,6 +55,7 @@ def test_shared_python_mql_defaults_match():
         "InpEmergencyKillSwitch": config.emergency_kill_switch,
         "InpRiskPercentPerTrade": config.risk_percent_per_trade,
         "InpMaxLot": config.max_lot,
+        "InpPlanMinRR": config.min_planned_rr,
     }
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
     for name, value in mapping.items():
@@ -64,14 +65,19 @@ def test_shared_python_mql_defaults_match():
             assert f"{name}={literal}" in path.read_text()
 
 
-def test_regime_and_setup_settings_match_ea_defaults_in_both_presets():
+def test_strategy_settings_match_ea_defaults_in_both_presets():
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
     settings = dict(
         re.findall(
-            r"^input (?:int|double) (Inp(?:EmaH[14]|Regime|Setup)\w+) = ([\d.]+);$", source, re.M
+            r"^input (?:int|double) (Inp(?:EmaH[14]|Regime|Setup|Plan)\w+) = ([\d.]+);$",
+            source,
+            re.M,
         )
     )
-    assert len(settings) == 14
+    assert len(settings) == 18
     for path in PRESETS.glob("*.set"):
         for name, literal in settings.items():
             assert f"{name}={literal}" in path.read_text().splitlines(), path
+
+    config = load_config(ROOT / "config/default.yaml")
+    assert float(settings["InpSetupMaxStopAtr"]) == config.max_stop_distance_atr
