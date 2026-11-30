@@ -246,6 +246,29 @@ default pada preset, parity ambang bersama, dan ketiadaan API order.
 Compile MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester,
 panel/Journal native dan demo **NOT RUN** karena terminal tidak tersedia.
 
+## AU-012 — position sizing dan margin, 30 November 2026
+
+[PR #44](https://github.com/akbar875/TradingGold/pull/44), implementasi
+`88fb611`. Hasil CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/44/checks).
+
+`scripts/test_offline.ps1` **PASS**, 178 tes pada Windows dan Python 3.12.14.
+Ruff, format, mypy, doctor offline, dan hash keenam baseline lulus. Coverage
+branch modul config 99%, CLI 97%, data quality 100%, dan adapter MT5 98%.
+
+Fixture C++ memakai `PositionSizing.mqh` produksi dengan stub
+`OrderCalcProfit` dan `OrderCalcMargin`. Fixture menguji BUY/SELL, harga
+terburuk dalam zona, biaya tambahan, batas budget minimum lot, step pecahan,
+cap, volume maksimum, margin tepat di ambang dan sedikit melampaui, serta
+leverage 500 dengan gate aktif/nonaktif. Kasus gagal juga mencakup metadata
+invalid, harga invalid atau kedaluwarsa, kegagalan API, angka nonfinite,
+dan rugi final di atas anggaran setelah kalkulasi ulang. Fixture memeriksa
+hasil kosong pada setiap penolakan, pemulihan setelah error dan urutan
+reason code news/AI. Tes safety memeriksa parity default margin di kedua preset.
+
+Compile MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`, exit 2,
+`reports/mql5-status.txt`). Strategy Tester, panel/Journal native, validasi
+perhitungan broker dan demo **NOT RUN** karena terminal tidak tersedia.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

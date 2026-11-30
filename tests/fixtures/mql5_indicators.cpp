@@ -287,6 +287,50 @@ string EnumToString(AurumSetupClaim value) {
 #include "Aurum/Signals.mqh"
 #include "Aurum/TradePlan.mqh"
 
+enum ENUM_ORDER_TYPE { ORDER_TYPE_BUY, ORDER_TYPE_SELL };
+
+struct SizingTerminal {
+    bool profit_ok = true;
+    bool margin_ok = true;
+    double profit_override = -1;
+    double margin_per_lot = 500;
+    bool override_profit = false;
+    bool reject_final_volume = false;
+    int profit_calls = 0;
+    int margin_calls = 0;
+    ENUM_ORDER_TYPE last_side = ORDER_TYPE_BUY;
+    double profit_entry = 0;
+    double profit_exit = 0;
+    double margin_entry = 0;
+};
+
+static SizingTerminal sizing_terminal;
+
+bool OrderCalcProfit(ENUM_ORDER_TYPE side, const string &symbol, double volume,
+                     double entry, double exit, double &profit) {
+    assert(symbol == "XAUUSDm");
+    ++sizing_terminal.profit_calls;
+    sizing_terminal.last_side = side;
+    sizing_terminal.profit_entry = entry;
+    sizing_terminal.profit_exit = exit;
+    profit = sizing_terminal.override_profit ? sizing_terminal.profit_override
+             : (side == ORDER_TYPE_BUY ? exit - entry : entry - exit) * 100 * volume;
+    if (sizing_terminal.reject_final_volume && volume > 0.01)
+        profit *= 2;
+    return sizing_terminal.profit_ok;
+}
+
+bool OrderCalcMargin(ENUM_ORDER_TYPE side, const string &symbol, double volume,
+                     double entry, double &margin) {
+    assert(symbol == "XAUUSDm" && side == sizing_terminal.last_side);
+    ++sizing_terminal.margin_calls;
+    sizing_terminal.margin_entry = entry;
+    margin = volume * sizing_terminal.margin_per_lot;
+    return sizing_terminal.margin_ok;
+}
+
+#include "Aurum/PositionSizing.mqh"
+
 template <std::size_t Size>
 int CopyBuffer(int handle, int buffer, int shift, int count, double (&values)[Size]) {
     assert(handle == HANDLE_ATR && buffer == 0 && shift == 2 &&
@@ -1036,6 +1080,137 @@ void CheckTradePlan() {
     ExpectSignalReasons(signal, {"NEWS_UNKNOWN", "AI_UNAVAILABLE", "PLAN_RR_TOO_LOW"});
 }
 
+void CheckPositionSizing() {
+    const auto nan = std::numeric_limits<double>::quiet_NaN();
+    AurumSizingSettings settings{0.25, 0.05, 15, true};
+    AurumSizingAccount account{3500, 100, 2000};
+    AurumVolumeRules broker{0.01, 0.01, 2};
+    AurumTradePlan plan{};
+    plan.expires_at = 100;
+    plan.entry = 100;
+    plan.zone_low = 99;
+    plan.zone_high = 101;
+    plan.stop_loss = 99;
+    plan.round_trip_cost_price = 0.5;
+    plan.spread = 0.4; // Already reflected in the plan prices.
+    AurumSetupAction side = SETUP_BUY;
+    AurumPositionSize size{};
+    datetime now = 99;
+    auto evaluate = [&]() {
+        return AurumEvaluatePositionSize("XAUUSDm", side, plan, now, settings, account, broker, size);
+    };
+    auto expect_wait = [&](AurumSizingStatus status) {
+        size = {1, 1, 1, 1, 1, 1};
+        assert(evaluate() == status);
+        assert(size.volume == 0 && size.risk_budget == 0 && size.estimated_loss == 0 &&
+               size.margin_budget == 0 && size.estimated_margin == 0 && size.adverse_entry == 0);
+    };
+    auto near = [](double actual, double expected) { assert(std::abs(actual - expected) < 1e-10); };
+
+    sizing_terminal = {};
+    assert(evaluate() == SIZING_VALID);
+    assert(sizing_terminal.profit_calls == 2 && sizing_terminal.margin_calls == 1);
+    assert(sizing_terminal.last_side == ORDER_TYPE_BUY && sizing_terminal.profit_entry == 101 &&
+           sizing_terminal.profit_exit == 98.5 && sizing_terminal.margin_entry == 100);
+    near(size.volume, 0.03);
+    near(size.risk_budget, 8.75);
+    near(size.estimated_loss, 7.5);
+    near(size.margin_budget, 15);
+    near(size.estimated_margin, 15);
+    assert(size.adverse_entry == 101);
+    account.free_margin = 99.99;
+    expect_wait(INSUFFICIENT_MARGIN);
+    account.free_margin = 100;
+
+    side = SETUP_SELL;
+    plan.stop_loss = 101;
+    assert(evaluate() == SIZING_VALID);
+    assert(sizing_terminal.last_side == ORDER_TYPE_SELL && sizing_terminal.profit_entry == 99 &&
+           sizing_terminal.profit_exit == 101.5 && sizing_terminal.margin_entry == 100);
+    near(size.volume, 0.03);
+    settings.max_lot = 0.027;
+    assert(evaluate() == SIZING_VALID);
+    near(size.volume, 0.02);
+    settings.max_lot = 0.05;
+    broker.maximum = 0.029;
+    assert(evaluate() == SIZING_VALID);
+    near(size.volume, 0.02);
+    broker = {0.025, 0.025, 2};
+    assert(evaluate() == SIZING_VALID);
+    near(size.volume, 0.025);
+    broker = {0.01, 0.01, 2};
+    account = {1000, 100, 2000};
+    assert(evaluate() == SIZING_VALID);
+    near(size.volume, 0.01);
+    near(size.estimated_loss, 2.5);
+    account.equity = 999.99;
+    const int margins_before = sizing_terminal.margin_calls;
+    expect_wait(RISK_TOO_HIGH);
+    assert(sizing_terminal.margin_calls == margins_before);
+
+    account = {3500, 100, 500};
+    const int profits_before = sizing_terminal.profit_calls;
+    expect_wait(LEVERAGE_MISMATCH);
+    assert(sizing_terminal.profit_calls == profits_before);
+    settings.require_leverage_2000 = false;
+    assert(evaluate() == SIZING_VALID);
+    near(size.volume, 0.03);
+    account.leverage = 0;
+    expect_wait(SIZING_ACCOUNT_INVALID);
+    account = {3500, 100, 2000};
+    account.equity = nan;
+    expect_wait(SIZING_ACCOUNT_INVALID);
+    account = {3500, -1, 2000};
+    expect_wait(INSUFFICIENT_MARGIN);
+    account.free_margin = 100;
+    settings.max_margin_percent = nan;
+    expect_wait(SIZING_INPUT_INVALID);
+    settings.max_margin_percent = 15;
+
+    broker.step = 0;
+    expect_wait(SIZING_VOLUME_INVALID);
+    broker.step = 0.006;
+    expect_wait(SIZING_VOLUME_INVALID);
+    broker.step = 0.01;
+    settings.max_lot = 0.009;
+    expect_wait(SIZING_VOLUME_INVALID);
+    settings.max_lot = 0.05;
+    now = plan.expires_at;
+    expect_wait(SIZING_INPUT_INVALID);
+    now = 99;
+    plan.stop_loss = 99;
+    expect_wait(SIZING_INPUT_INVALID);
+    plan.stop_loss = 101;
+
+    sizing_terminal.profit_ok = false;
+    expect_wait(RISK_CALC_FAILED);
+    sizing_terminal.profit_ok = true;
+    sizing_terminal.override_profit = true;
+    for (double invalid : {0.0, 1.0, nan, -EMPTY_VALUE}) {
+        sizing_terminal.profit_override = invalid;
+        expect_wait(RISK_CALC_FAILED);
+    }
+    sizing_terminal.override_profit = false;
+    sizing_terminal.reject_final_volume = true;
+    expect_wait(RISK_TOO_HIGH);
+    sizing_terminal.reject_final_volume = false;
+    sizing_terminal.margin_ok = false;
+    expect_wait(MARGIN_CALC_FAILED);
+    sizing_terminal.margin_ok = true;
+    for (double invalid : {0.0, -1.0, nan}) {
+        sizing_terminal.margin_per_lot = invalid;
+        expect_wait(MARGIN_CALC_FAILED);
+    }
+    sizing_terminal.margin_per_lot = 500;
+    assert(evaluate() == SIZING_VALID);
+
+    AurumSignalResult signal{};
+    AurumAddSignalReason(signal, "NEWS_UNKNOWN");
+    AurumAddSignalReason(signal, "AI_UNAVAILABLE");
+    AurumAddSignalBlock(signal, "LEVERAGE_MISMATCH");
+    ExpectSignalReasons(signal, {"NEWS_UNKNOWN", "AI_UNAVAILABLE", "LEVERAGE_MISMATCH"});
+}
+
 int main() {
     CheckSnapshot();
     CheckFailuresAndRetry();
@@ -1048,4 +1223,5 @@ int main() {
     CheckSignalGatesAndClaims();
     CheckSignalIdentity();
     CheckTradePlan();
+    CheckPositionSizing();
 }

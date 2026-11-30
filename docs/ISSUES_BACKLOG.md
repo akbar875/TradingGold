@@ -15,7 +15,7 @@
 | AU-009 | [Setup entry breakout retest dan trend pullback](issues/AU-009-setup-entry-breakout-retest-dan-trend-pullback.md) | P0 | mql5 | AU-008 | DONE (verifikasi offline) |
 | AU-010 | [Explainable signal scoring dan reason codes](issues/AU-010-explainable-signal-scoring-dan-reason-codes.md) | P0 | mql5 | AU-009 | DONE |
 | AU-011 | [Trading plan entry, stop loss dan take profit](issues/AU-011-trading-plan-entry-stop-loss-dan-take-profit.md) | P0 | risk | AU-010 | DONE |
-| AU-012 | [Position sizing dan margin gate 1:2000](issues/AU-012-position-sizing-dan-margin-gate-1-2000.md) | P0 | risk | AU-011 | OPEN |
+| AU-012 | [Position sizing dan margin gate 1:2000](issues/AU-012-position-sizing-dan-margin-gate-1-2000.md) | P0 | risk | AU-011 | DONE |
 | AU-013 | [Proteksi akun: drawdown, frekuensi, cooldown, kill switch](issues/AU-013-proteksi-akun-drawdown-frekuensi-cooldown-kill-switch.md) | P0 | risk | AU-012 | OPEN |
 | AU-014 | [Order execution demo, retcode, idempotency](issues/AU-014-order-execution-demo-retcode-idempotency.md) | P0 | mql5 | AU-013 | OPEN |
 | AU-015 | [Breakeven, trailing dan partial TP yang aman](issues/AU-015-breakeven-trailing-dan-partial-tp-yang-aman.md) | P0 | risk | AU-014 | OPEN |

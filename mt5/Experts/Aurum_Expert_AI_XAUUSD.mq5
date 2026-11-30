@@ -1,10 +1,10 @@
 #property strict
 #property version "3.00"
-#property description "Diagnostik sinyal closed-bar dan rencana entry, SL, TP."
+#property description "Diagnostik sinyal closed-bar, rencana harga dan ukuran posisi."
 
 #include <Aurum/Status.mqh>
 #include <Aurum/Signals.mqh>
-#include <Aurum/TradePlan.mqh>
+#include <Aurum/PositionSizing.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -15,6 +15,7 @@ input bool InpRequireNewsFilter = true;
 input bool InpEmergencyKillSwitch = false;
 input double InpRiskPercentPerTrade = 0.25;
 input double InpMaxLot = 0.05;
+input double InpMaxMarginUseOfFreeMarginPercent = 15.0;
 input int InpEmaM15Fast = 20;
 input int InpEmaM15Slow = 50;
 input int InpEmaH1Fast = 50;
@@ -46,6 +47,7 @@ AurumIndicators Indicators;
 AurumRegimeSettings RegimeSettings;
 AurumSetupSettings SetupSettings;
 AurumPlanSettings PlanSettings;
+AurumSizingSettings SizingSettings;
 string SetupClaimPath;
 datetime LastSetupClaim;
 
@@ -56,8 +58,15 @@ int OnInit()
       Print("EXECUTION_NOT_IMPLEMENTED: gunakan preset Signal_Only.");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(InpRiskPercentPerTrade<=0 || InpRiskPercentPerTrade>100 || InpMaxLot<=0)
+   SizingSettings.risk_percent=InpRiskPercentPerTrade;
+   SizingSettings.max_lot=InpMaxLot;
+   SizingSettings.max_margin_percent=InpMaxMarginUseOfFreeMarginPercent;
+   SizingSettings.require_leverage_2000=InpRequireLeverage2000;
+   if(!AurumValidSizingSettings(SizingSettings))
+     {
+      Print("SIZING_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
+     }
 
    AurumIndicatorPeriods periods;
    periods.ema_m15_fast=InpEmaM15Fast;
@@ -199,6 +208,34 @@ string TradePlanText(const AurumSignalResult &signal,const AurumPlanStatus statu
                        TimeToString(plan.expires_at,TIME_DATE|TIME_SECONDS));
   }
 
+AurumSizingStatus ReadPositionSize(const AurumSignalResult &signal,const AurumTradePlan &plan,AurumPositionSize &size)
+  {
+   AurumVolumeRules volume;
+   if(!SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN,volume.minimum) ||
+      !SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP,volume.step) ||
+      !SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX,volume.maximum))
+      return SIZING_VOLUME_INVALID;
+   AurumSizingAccount account;
+   account.equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   account.free_margin=AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+   account.leverage=AccountInfoInteger(ACCOUNT_LEVERAGE);
+   return AurumEvaluatePositionSize(_Symbol,signal.candidate.action,plan,TimeTradeServer(),SizingSettings,
+                                    account,volume,size);
+  }
+
+string PositionSizeText(const AurumSizingStatus status,const AurumPositionSize &size)
+  {
+   if(status==SIZING_NOT_EVALUATED)
+      return "";
+   if(status!=SIZING_VALID)
+      return "Sizing: "+EnumToString(status);
+   return StringFormat("Sizing indicative | Lot %s | Loss %s / %s | Margin %s / %s | %s | Adverse entry %s",
+                       DoubleToString(size.volume,8),DoubleToString(size.estimated_loss,2),
+                       DoubleToString(size.risk_budget,2),DoubleToString(size.estimated_margin,2),
+                       DoubleToString(size.margin_budget,2),AccountInfoString(ACCOUNT_CURRENCY),
+                       DoubleToString(size.adverse_entry,_Digits));
+  }
+
 void RecordSignalDiagnostic(const string scope,AurumSignalResult &result,const string plan_text)
   {
    if(AurumClaimSignalDiagnostic(scope,(bool)MQLInfoInteger(MQL_TESTER),SetupClaimPath,LastSetupClaim,result))
@@ -248,20 +285,29 @@ void OnTick()
    AurumTradePlan plan;
    ZeroMemory(plan);
    const AurumPlanStatus plan_status=ReadTradePlan(snapshot,signal,history,quote,plan);
+   AurumPositionSize size;
+   ZeroMemory(size);
+   const AurumSizingStatus sizing_status=plan_status==PLAN_VALID
+                                       ? ReadPositionSize(signal,plan,size) : SIZING_NOT_EVALUATED;
    if(AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)!=scope ||
-      iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time)
+      iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
+      (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
      {
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED | SIGNAL ONLY");
       return;
      }
    if(plan_status!=PLAN_VALID && plan_status!=PLAN_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(plan_status));
-   RecordSignalDiagnostic(scope,signal,TradePlanText(signal,plan_status,plan));
+   if(sizing_status!=SIZING_VALID && sizing_status!=SIZING_NOT_EVALUATED)
+      AurumAddSignalBlock(signal,EnumToString(sizing_status));
 
    const string candidate=SignalCandidate(signal,"\n");
    const string plan_text=TradePlanText(signal,plan_status,plan);
+   const string size_text=PositionSizeText(sizing_status,size);
+   RecordSignalDiagnostic(scope,signal,plan_text+(size_text=="" ? "" : " | "+size_text));
    Comment(header,SignalReasons(signal),regime_line,candidate=="" ? "" : "\n"+candidate,
            plan_text=="" ? "" : "\n"+plan_text,
+           size_text=="" ? "" : "\n"+size_text,
            "\nBar open (waktu server) M15 ",TimeToString(snapshot.m15_open,TIME_DATE|TIME_MINUTES),
            " | H1 ",TimeToString(snapshot.h1_open,TIME_DATE|TIME_MINUTES),
            " | H4 ",TimeToString(snapshot.h4_open,TIME_DATE|TIME_MINUTES),

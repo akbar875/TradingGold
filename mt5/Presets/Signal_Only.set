@@ -7,6 +7,7 @@ InpRequireNewsFilter=true
 InpEmergencyKillSwitch=false
 InpRiskPercentPerTrade=0.25
 InpMaxLot=0.05
+InpMaxMarginUseOfFreeMarginPercent=15.0
 InpEmaM15Fast=20
 InpEmaM15Slow=50
 InpEmaH1Fast=50
