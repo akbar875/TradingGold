@@ -1,11 +1,10 @@
 # [AU-012] Position sizing dan margin gate 1:2000
 
-- Status: OPEN
+- Status: IN REVIEW
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-011
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #12](https://github.com/akbar875/TradingGold/issues/12)
 
 ## Latar belakang
 
@@ -13,34 +12,39 @@ Lot mengikuti risiko harga, bukan leverage maksimum.
 
 ## Scope dan deliverable
 
-OrderCalcProfit/OrderCalcMargin, volume min/step/max, cap, actual leverage, worst-case.
-
-File/modul terkait: mt5/Include/Aurum/, config/default.yaml, tests/test_risk.py. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+`PositionSizing.mqh` menghitung lot indikatif untuk rencana AU-011 yang valid.
+Estimasi rugi memakai `OrderCalcProfit`, sisi terburuk zona entry, SL, dan biaya
+tambahan rencana. Volume mengikuti min, step, max broker dan cap EA.
+`OrderCalcMargin` memeriksa volume akhir pada entry saat ini. Panel dan Journal
+menampilkan estimasi dalam mata uang akun atau reason code. Keputusan entry
+tetap WAIT.
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi dependensi dan kontrak input/output.
+- [x] Implementasikan sizing, margin, dan leverage gate dengan reason code.
+- [x] Tambahkan fixture BUY/SELL, jalur gagal, dan regresi default preset.
+- [x] Dokumentasikan aturan dan tambahkan default margin pada kedua preset.
+- [ ] Catat bukti verifikasi dan referensi PR.
 
 ## Acceptance criteria
 
-- [ ] Min lot over risk => reject; leverage mismatch => auto entry reject.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Minimum lot di atas anggaran menghasilkan `RISK_TOO_HIGH`. Saat opsi
+  leverage wajib aktif, mismatch menghasilkan `LEVERAGE_MISMATCH`.
+- [x] Input invalid atau kegagalan kalkulasi mengosongkan hasil sizing.
+- [x] Suite offline **PASS**. MetaEditor dan terminal **NOT RUN** karena
+  compiler dan terminal pengujian tidak tersedia. Lihat [laporan tes](../TEST_REPORT.md#au-012--position-sizing-dan-margin-30-november-2026).
+- [x] [Aturan risiko](../RISK_MANAGEMENT.md#sizing-dan-margin-indikatif-au-012)
+  mendokumentasikan batas volume, asumsi harga dan biaya, serta cakupan margin.
 
 ## Skenario tes
 
-Min lot over budget, margin gagal, leverage mismatch, news unknown, restart dan SL monotonic.
-
-Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
-Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.
-Kasus tambahan harus mengikuti scope dan AC spesifik di atas; tes umum saja tidak
-cukup untuk menutup issue.
+Fixture MQL5 dengan stub terminal mencakup BUY/SELL, sisi terburuk zona,
+biaya, step pecahan, cap EA, maksimum broker, batas budget dan margin, opsi
+leverage aktif/nonaktif, kegagalan API, metadata invalid, serta hasil kosong
+setelah penolakan. Pemeriksaan reason code menjaga urutan news dan AI.
+Persistensi akun setelah restart mengikuti AU-013, revalidasi eksekusi AU-014,
+SL monotonic AU-015 dan kalender news AU-016.
 
 ## Definition of done
 

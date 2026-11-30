@@ -55,6 +55,7 @@ def test_shared_python_mql_defaults_match():
         "InpEmergencyKillSwitch": config.emergency_kill_switch,
         "InpRiskPercentPerTrade": config.risk_percent_per_trade,
         "InpMaxLot": config.max_lot,
+        "InpMaxMarginUseOfFreeMarginPercent": config.max_margin_use_percent,
         "InpPlanMinRR": config.min_planned_rr,
     }
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
