@@ -248,6 +248,9 @@ panel/Journal native dan demo **NOT RUN** karena terminal tidak tersedia.
 
 ## AU-012 — position sizing dan margin, 30 November 2026
 
+[PR #44](https://github.com/akbar875/TradingGold/pull/44), implementasi
+`88fb611`. Hasil CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/44/checks).
+
 `scripts/test_offline.ps1` **PASS**, 178 tes pada Windows dan Python 3.12.14.
 Ruff, format, mypy, doctor offline, dan hash keenam baseline lulus. Coverage
 branch modul config 99%, CLI 97%, data quality 100%, dan adapter MT5 98%.

@@ -1,10 +1,11 @@
 # [AU-012] Position sizing dan margin gate 1:2000
 
-- Status: IN REVIEW
+- Status: DONE (fondasi terverifikasi offline, MetaEditor dan terminal NOT RUN)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-011
 - Publication: [GitHub #12](https://github.com/akbar875/TradingGold/issues/12)
+- PR/commit: [PR #44](https://github.com/akbar875/TradingGold/pull/44), implementasi `88fb611`.
 
 ## Latar belakang
 
@@ -25,7 +26,7 @@ tetap WAIT.
 - [x] Implementasikan sizing, margin, dan leverage gate dengan reason code.
 - [x] Tambahkan fixture BUY/SELL, jalur gagal, dan regresi default preset.
 - [x] Dokumentasikan aturan dan tambahkan default margin pada kedua preset.
-- [ ] Catat bukti verifikasi dan referensi PR.
+- [x] Catat bukti verifikasi dan referensi PR.
 
 ## Acceptance criteria
 
