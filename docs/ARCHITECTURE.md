@@ -6,7 +6,7 @@ status implementasi. README v2 dan HTML simulasi tidak menjadi spesifikasi runti
 
 Alur target: broker MT5 -> Python data -> data quality -> fitur -> training dan
 registry -> inference -> atomic bridge Common Files -> EA technical/risk gates.
-EA kelak menjadi satu-satunya pemilik order dan posisi; logs/journal -> dashboard
+EA menjadi satu-satunya pemilik pengiriman order; logs/journal -> dashboard
 read-only. Riset/backtest terpisah dari jalur broker.
 
 Alur yang tersedia: YAML -> Settings tervalidasi -> CLI/show-config/doctor/fetch-data.
@@ -15,13 +15,17 @@ waktu tutup M15. Fetch-data memvalidasi candle MT5 tertutup sebelum mencetak
 JSON dan mengonversi spread points memakai point simbol. Offline mode
 tidak menginisialisasi MT5. EA membaca snapshot indikator M15/H1/H4 dari terminal
 MT5, mengklasifikasikan market regime, mengevaluasi setup M15, dan menampilkan
-aksi WAIT dengan alasan terurut. Kandidat teknikal memiliki ID dan rincian skor
+aksi WAIT dengan alasan terurut pada mode default. Kandidat teknikal memiliki ID dan rincian skor
 heuristik. EA menghitung rencana indikatif entry, SL, dan TP memakai snapshot
 yang sama, quote Bid/Ask, dan properti simbol. Evaluator sizing memakai rencana
 harga itu dan snapshot ekuitas, free margin, leverage, serta batas volume broker.
 Proteksi akun menggunakan ekuitas pada tick, riwayat deal, posisi aktif, dan
 file harian eksklusif di MT5 Common Files. Evaluasi akun berjalan terpisah
 dari pembentukan kandidat berbasis candle tertutup.
+Jalur demo-auto EA memegang lock akun sambil memvalidasi tick eksekusi,
+menyimpan reservasi dan mengirim request. Callback mencatat hasil broker dan
+memicu pemeriksaan ulang pada tick, sementara timer juga memproses rekonsiliasi
+tanpa mengirim order. File Common Files menyimpan intent dan hasil per akun.
 Dashboard menampilkan empty states.
 
 ## Kontrak dan peta pengembangan
@@ -38,7 +42,7 @@ Dashboard menampilkan empty states.
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing indikatif, dan proteksi akun | AU-007 sampai AU-013, verifikasi offline. Eksekusi, pengelolaan posisi, sesi/news dan integrasi AI mengikuti AU-014 sampai AU-016 dan AU-022. |
+| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun dan eksekusi demo opt-in | AU-007 sampai AU-014, verifikasi offline. Pengelolaan posisi, sesi/news dan integrasi AI mengikuti AU-015, AU-016 dan AU-022. |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong
@@ -51,9 +55,10 @@ representasi logis. Parser MQL5 dan writer atomic belum tersedia.
 Tidak ada kredensial broker, dataset privat, artifact model atau log akun di Git.
 Default dipusatkan pada config/default.yaml untuk Python. MQL5 membaca input/preset
 sendiri; tes parity menjaga nilai default bersama. Perubahan YAML tidak otomatis
-mengubah input EA. Pada fase ini Settings menolak auto/demo/live execution karena
-engine pengaman lengkap belum tersedia. Ini pembatasan sementara yang lebih aman
-daripada mengizinkan opsi auto yang belum memiliki implementasi.
+mengubah input EA. Settings Python menerima signal-only sesuai kontrak
+read-only. Preset EA juga tetap signal-only. Jika demo-auto dipilih secara
+eksplisit di EA, akun harus benar-benar demo dan gate news/AI yang diwajibkan
+harus valid.
 
 Loader Python menolak key YAML duplikat (termasuk benturan hasil merge), key
 non-string, key asing, dan nilai di luar kontrak. CLI menerapkan `--symbol`
@@ -64,5 +69,5 @@ atau koma ditolak.
 
 Baseline dipertahankan di root agar provenance tetap jelas; modul v3 tidak
 mengimpor aurum_ai.py. Lisensi tidak diasumsikan. CI hanya menjalankan tes offline;
-tidak mengakses broker. Jalur order baru boleh ditambahkan setelah issue safety
-dan pengujian MT5 yang relevan lulus.
+tidak mengakses broker. Compile native dan verifikasi broker demo dicatat
+terpisah di [laporan tes](TEST_REPORT.md).

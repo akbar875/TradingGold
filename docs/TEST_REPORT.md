@@ -296,10 +296,31 @@ SL existing pada terminal demo **NOT RUN** karena terminal tidak tersedia.
 Fixture membuktikan jalur gate bebas mutasi posisi. Konfirmasi SL server-side
 dan revalidasi tepat sebelum order terkait juga dengan AU-014 dan AU-015.
 
+## AU-014 — eksekusi demo, 1 Desember 2026
+
+[PR #46](https://github.com/akbar875/TradingGold/pull/46), implementasi
+`ccc0dc2`. `scripts/test_offline.ps1` **PASS** pada Windows dengan Python
+3.12.14 dan 188 tes. Ruff, format, mypy, doctor offline, dan hash keenam
+baseline lulus. Lihat juga [checks PR](https://github.com/akbar875/TradingGold/pull/46/checks).
+
+Fixture offline memakai source journal dan adapter broker dengan API terminal
+yang disimulasikan. Skenario mencakup BUY/SELL closed-bar, WAIT saat gate wajib
+unknown, SL/TP pada request, deviation dan filling, blokir akun real/contest
+dan Tester, nol pengiriman saat izin gagal, lock dua chart, restart dari
+reservasi, timeout dan fill terlambat, volume partial fill, kepemilikan salah,
+SL hilang, deduplikasi per bar, retry pada quote baru, provision eksplisit,
+blokir saat state hilang/rusak dan kegagalan write/flush. Suite safety memeriksa kedua preset dan satu-satunya
+lokasi pemanggilan CTrade, serta jalur Python/dashboard read-only.
+
+MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester, fill dan
+proteksi server-side pada broker demo **NOT RUN** karena compiler dan terminal
+tidak tersedia. Fixture tidak memverifikasi perilaku broker native.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
-- Pasang EA di chart M15 demo dan verifikasi panel WAIT serta penolakan auto input.
+- Pasang EA di chart M15 demo dan verifikasi panel WAIT, default signal-only,
+  blokir news unknown, serta hasil retry dan recovery pada broker demo.
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
 - Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.

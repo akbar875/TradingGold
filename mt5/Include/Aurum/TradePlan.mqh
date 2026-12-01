@@ -84,7 +84,8 @@ double AurumPlanObstacle(const AurumSetupHistory &history,const int side)
 AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,const AurumSetupResult &setup,
                                       const AurumSetupHistory &history,const AurumSetupSettings &setup_settings,
                                       const AurumPlanSettings &settings,const AurumPlanBroker &broker,
-                                      const MqlTick &quote,const datetime now,AurumTradePlan &result)
+                                      const MqlTick &quote,const datetime now,AurumTradePlan &result,
+                                      const int deviation_points=0)
   {
    ZeroMemory(result);
    const int seconds=PeriodSeconds(PERIOD_M15);
@@ -101,7 +102,7 @@ AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,co
          !AurumValidOhlc(history.bars[index]))
          return PLAN_INPUT_INVALID;
 
-   if(!AurumPositiveNumber(quote.bid) || !AurumPositiveNumber(quote.ask) || quote.ask<quote.bid)
+   if(deviation_points<0 || !AurumPositiveNumber(quote.bid) || !AurumPositiveNumber(quote.ask) || quote.ask<quote.bid)
       return PLAN_INPUT_INVALID;
    const datetime bar_expiry=snapshot.decision_time+seconds;
    if(quote.time<snapshot.decision_time || now<quote.time || now>=bar_expiry ||
@@ -128,7 +129,8 @@ AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,co
       return PLAN_INPUT_INVALID;
    const double zone_start=MathMax(level-zone,invalidation)+(side>0 ? spread : 0);
    const double zone_end=level+chase;
-   if(entry<zone_start || entry>zone_end || bid_price<=invalidation)
+   const double adverse_entry=entry+deviation_points*broker.point;
+   if(!MathIsValidNumber(adverse_entry) || entry<zone_start || adverse_entry>zone_end || bid_price<=invalidation)
       return PLAN_ENTRY_OUTSIDE_ZONE;
    if(!AurumPositiveNumber(side*zone_start) || !AurumPositiveNumber(side*zone_end))
       return PLAN_INPUT_INVALID;
@@ -136,7 +138,7 @@ AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,co
    // The chart is Bid-based. For SELL, translate structural exits to the estimated Ask side.
    const double exit_offset=side>0 ? 0 : -spread;
    const double stop=AurumPlanGrid(invalidation+exit_offset-buffer,broker.tick_size,false);
-   const double risk=entry-stop;
+   const double risk=adverse_entry-stop;
    const double epsilon=8.0*DBL_EPSILON*MathMax(quote.ask,MathAbs(stop));
    if(!AurumPositiveNumber(side*stop) || risk<=epsilon || risk>max_stop+epsilon)
       return PLAN_STOP_DISTANCE;
@@ -152,9 +154,9 @@ AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,co
    const double cost=settings.round_trip_cost_price;
    const double net_risk=risk+cost;
    const double required_reward=settings.min_rr*net_risk;
-   const double target=AurumPlanGrid(entry+required_reward+cost,broker.tick_size,true);
+   const double target=AurumPlanGrid(adverse_entry+required_reward+cost,broker.tick_size,true);
    if(!AurumPositiveNumber(side*target) || !AurumPositiveNumber(required_reward) ||
-      target-entry-cost+epsilon<required_reward)
+      target-adverse_entry-cost+epsilon<required_reward)
       return PLAN_RR_TOO_LOW;
    const double pivot=AurumPlanObstacle(history,side);
    const double obstacle=pivot==0 ? 0 : pivot+exit_offset;
@@ -176,7 +178,7 @@ AurumPlanStatus AurumEvaluateTradePlan(const AurumIndicatorSnapshot &snapshot,co
    result.obstacle_close_price=side*obstacle;
    result.spread=spread;
    result.round_trip_cost_price=cost;
-   result.net_rr=(target-entry-cost)/net_risk;
+   result.net_rr=(target-adverse_entry-cost)/net_risk;
    return PLAN_VALID;
   }
 

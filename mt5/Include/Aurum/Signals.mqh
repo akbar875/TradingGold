@@ -37,7 +37,7 @@ void AurumAddSignalReason(AurumSignalResult &result,const string reason)
 
 void AurumAddSignalBlock(AurumSignalResult &result,const string reason)
   {
-   if(result.reason_count==1 && result.reasons[0]=="ENGINE_NOT_IMPLEMENTED")
+   if(result.reason_count==1 && result.reasons[0]=="SIGNAL_ONLY_MODE")
       result.reasons[0]=reason;
    else
       AurumAddSignalReason(result,reason);
@@ -58,7 +58,7 @@ string AurumSignalField(const string value)
    return IntegerToString(StringLen(value))+":"+value;
   }
 
-string AurumSignalDigest(const string value)
+ulong AurumSignalHash(const string value)
   {
    // FNV-1a 64-bit over UTF-16 code units, low byte first.
    ulong hash=(ulong)0xCBF29CE484222325;
@@ -68,7 +68,12 @@ string AurumSignalDigest(const string value)
       hash=(hash^(code&255))*0x100000001B3;
       hash=(hash^(code>>8))*0x100000001B3;
      }
-   return StringFormat("%016I64X",hash);
+   return hash;
+  }
+
+string AurumSignalDigest(const string value)
+  {
+   return StringFormat("%016I64X",AurumSignalHash(value));
   }
 
 string AurumSignalScope(const long login,const string server,const string symbol)
@@ -78,16 +83,27 @@ string AurumSignalScope(const long login,const string server,const string symbol
    return "v1|"+IntegerToString(login)+"|"+AurumSignalField(server)+AurumSignalField(symbol);
   }
 
-string AurumSignalId(const string scope,const ENUM_TIMEFRAMES timeframe,const datetime bar_open,
-                    const AurumSetupKind setup,const AurumSetupAction side)
+ulong AurumSignalKey(const string scope,const ENUM_TIMEFRAMES timeframe,const datetime bar_open,
+                     const AurumSetupKind setup,const AurumSetupAction side)
   {
    if(scope=="" || (int)timeframe<=0 || PeriodSeconds(timeframe)<=0 || bar_open<=0 ||
       (setup!=TREND_PULLBACK && setup!=BREAKOUT_RETEST) || (side!=SETUP_BUY && side!=SETUP_SELL))
-      return "";
+      return 0;
    const string setup_name=setup==TREND_PULLBACK ? "TREND_PULLBACK" : "BREAKOUT_RETEST";
    const string side_name=side==SETUP_BUY ? "BUY" : "SELL";
-   return "AUR1-"+AurumSignalDigest(scope+"|"+IntegerToString(timeframe)+"|"+
-                                   IntegerToString(bar_open)+"|"+setup_name+"|"+side_name);
+   return AurumSignalHash(scope+"|"+IntegerToString(timeframe)+"|"+
+                          IntegerToString(bar_open)+"|"+setup_name+"|"+side_name);
+  }
+
+string AurumExecutionSignalId(const ulong key)
+  {
+   return key==0 ? "" : "AUR1-"+StringFormat("%016I64X",key);
+  }
+
+string AurumSignalId(const string scope,const ENUM_TIMEFRAMES timeframe,const datetime bar_open,
+                    const AurumSetupKind setup,const AurumSetupAction side)
+  {
+   return AurumExecutionSignalId(AurumSignalKey(scope,timeframe,bar_open,setup,side));
   }
 
 void AurumSetScorePart(AurumSignalResult &result,const int index,const string rule,const bool passed,
@@ -156,7 +172,7 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
                          const AurumRegimeSettings &settings,const AurumRegimeResult &regime,
                          const AurumIndicatorStatus setup_status,const AurumSetupResult &setup,
                          const string scope,const bool require_news,const bool require_ai,
-                         AurumSignalResult &result)
+                         AurumSignalResult &result,const bool execution_enabled=false)
   {
    ZeroMemory(result);
    result.technical_score=-1;
@@ -209,8 +225,8 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
      }
    if(require_ai)
       AurumAddSignalReason(result,"AI_UNAVAILABLE");
-   if(result.reason_count==0)
-      AurumAddSignalReason(result,"ENGINE_NOT_IMPLEMENTED");
+   if(result.reason_count==0 && !execution_enabled)
+      AurumAddSignalReason(result,"SIGNAL_ONLY_MODE");
   }
 
 bool AurumClaimSignalDiagnostic(const string scope,const bool tester,string &current_path,

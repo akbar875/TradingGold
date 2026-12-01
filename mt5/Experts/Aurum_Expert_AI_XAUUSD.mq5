@@ -1,11 +1,12 @@
 #property strict
 #property version "3.00"
-#property description "Diagnostik sinyal closed-bar, rencana harga dan ukuran posisi."
+#property description "Sinyal closed-bar dan eksekusi demo dengan proteksi akun."
 
 #include <Aurum/Status.mqh>
 #include <Aurum/Signals.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
+#include <Aurum/DemoExecution.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -23,6 +24,8 @@ input int InpMaxOpenPositionsPerSymbol = 1;
 input int InpMaxConsecutiveLosses = 3;
 input int InpLossCooldownMinutes = 60;
 input long InpRiskMagic = 260013;
+input int InpExecutionDeviationPoints = 0;
+input bool InpProvisionDemoExecutionState = false;
 input int InpEmaM15Fast = 20;
 input int InpEmaM15Slow = 50;
 input int InpEmaH1Fast = 50;
@@ -59,12 +62,17 @@ AurumRiskSettings RiskSettings;
 AurumAccountRisk AccountRisk;
 string SetupClaimPath;
 datetime LastSetupClaim;
+datetime LastExecutionCheck;
+string ExecutionStatus;
+string LastExecutionAlert;
+string LastSubmittedSignal;
 
 int OnInit()
   {
-   if(!InpSignalOnly || InpEnableAutoTrade || !InpDemoOnly)
+   if(InpSignalOnly==InpEnableAutoTrade || !InpDemoOnly || InpExecutionDeviationPoints<0 ||
+      (InpProvisionDemoExecutionState && !InpSignalOnly))
      {
-      Print("EXECUTION_NOT_IMPLEMENTED: gunakan preset Signal_Only.");
+      Print("EXECUTION_SETTINGS_INVALID: pilih signal-only atau demo-auto.");
       return INIT_PARAMETERS_INCORRECT;
      }
    SizingSettings.risk_percent=InpRiskPercentPerTrade;
@@ -142,7 +150,14 @@ int OnInit()
      }
    SetupClaimPath="";
    LastSetupClaim=0;
-   Comment("Aurum v3 foundation\n",InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus());
+   LastExecutionCheck=0;
+   ExecutionStatus="";
+   if((InpEnableAutoTrade || InpProvisionDemoExecutionState) && !EventSetTimer(1))
+     {
+      Print("EXECUTION_TIMER_UNAVAILABLE");
+      return INIT_FAILED;
+     }
+   Comment("Aurum v3 foundation\n",InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
    return INIT_SUCCEEDED;
   }
 
@@ -172,7 +187,8 @@ AurumIndicatorStatus ReadSetup(const AurumIndicatorSnapshot &snapshot,const Auru
 
 string SignalReasons(const AurumSignalResult &result)
   {
-   string text="WAIT | "+result.reasons[0]+" | SIGNAL ONLY";
+   const string mode=InpSignalOnly ? "SIGNAL ONLY" : "DEMO AUTO";
+   string text=result.reason_count>0 ? "WAIT | "+result.reasons[0]+" | "+mode : mode;
    if(result.reason_count>1)
      {
       text+=" | Additional: ";
@@ -198,7 +214,8 @@ string SignalCandidate(const AurumSignalResult &result,const string separator)
   }
 
 AurumPlanStatus ReadTradePlan(const AurumIndicatorSnapshot &snapshot,const AurumSignalResult &signal,
-                             const AurumSetupHistory &history,const MqlTick &quote,AurumTradePlan &plan)
+                             const AurumSetupHistory &history,const MqlTick &quote,AurumTradePlan &plan,
+                             const int deviation_points=0)
   {
    if(signal.technical_score<0)
       return PLAN_NOT_EVALUATED;
@@ -209,7 +226,7 @@ AurumPlanStatus ReadTradePlan(const AurumIndicatorSnapshot &snapshot,const Aurum
       !SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL,broker.freeze_points))
       return PLAN_BROKER_DATA_INVALID;
    return AurumEvaluateTradePlan(snapshot,signal.candidate,history,SetupSettings,PlanSettings,broker,quote,
-                                 TimeTradeServer(),plan);
+                                 TimeTradeServer(),plan,deviation_points);
   }
 
 string TradePlanText(const AurumSignalResult &signal,const AurumPlanStatus status,const AurumTradePlan &plan)
@@ -263,6 +280,252 @@ void RecordSignalDiagnostic(const string scope,AurumSignalResult &result,const s
             " (server) | ",SignalReasons(result)," | ",SignalCandidate(result," | ")," | ",plan_text);
   }
 
+bool ExecutionContextMatches(const string account,const string scope,const AurumIndicatorSnapshot &snapshot,
+                             const MqlTick &quote,const AurumTradePlan &plan)
+  {
+   MqlTick latest;
+   const datetime now=TimeTradeServer();
+   return AurumDemoTradingAllowed() && !InpEmergencyKillSwitch &&
+          AurumExecutionAccount()==account &&
+          AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)==scope &&
+          iTime(_Symbol,PERIOD_M15,0)==snapshot.decision_time &&
+          now>=quote.time && now<plan.expires_at &&
+          SymbolInfoTick(_Symbol,latest) && latest.time_msc==quote.time_msc &&
+          latest.bid==quote.bid && latest.ask==quote.ask;
+  }
+
+string TryDemoEntry(const int journal,const string account,const string scope,const AurumExecutionRecord &previous,
+                    const bool seen,AurumExecutionRecord &candidate)
+  {
+   if(candidate.signal==0)
+      return "";
+   if(!AurumDemoTradingAllowed() || InpEmergencyKillSwitch)
+      return "EXECUTION_TRADE_DISABLED";
+
+   AurumIndicatorSnapshot snapshot;
+   const AurumIndicatorStatus indicator_status=Indicators.ReadLatest(snapshot);
+   if(indicator_status!=INDICATORS_READY)
+      return EnumToString(indicator_status);
+   AurumRegimeResult regime;
+   AurumClassifyRegime(indicator_status,snapshot,RegimeSettings,regime);
+   AurumSetupHistory history;
+   AurumSetupResult setup;
+   MqlTick quote;
+   ZeroMemory(quote);
+   const AurumIndicatorStatus setup_status=ReadSetup(snapshot,regime,history,quote,setup);
+   if(quote.time_msc>0 && AurumPositiveNumber(snapshot.prior_atr_mean) &&
+      (quote.ask-quote.bid)/snapshot.prior_atr_mean>=RegimeSettings.max_spread_atr_ratio)
+      return "REGIME_SPREAD_TOO_WIDE";
+   AurumSignalResult signal;
+   AurumEvaluateSignal(indicator_status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
+                       InpRequireNewsFilter,InpRequireAI,signal,true);
+   if(signal.reason_count!=0)
+      return signal.reasons[0];
+   if(signal.signal_id!=AurumExecutionSignalId(candidate.signal))
+      return "EXECUTION_SIGNAL_CHANGED";
+   candidate.quote_msc=quote.time_msc;
+   candidate.attempt=AurumExecutionAttempt(previous,candidate,seen);
+   if(candidate.attempt==0)
+      return "EXECUTION_RETRY_WAIT_QUOTE";
+   // Refresh AU-013 under the account-wide reservation lock before checking the exact request.
+   AurumAccountRiskResult risk;
+   AccountRisk.InvalidateHistory();
+   AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,risk);
+   AurumAddAccountRiskBlocks(risk,signal);
+   if(signal.reason_count!=0)
+      return signal.reasons[0];
+   AurumTradePlan plan;
+   const AurumPlanStatus plan_status=ReadTradePlan(snapshot,signal,history,quote,plan,InpExecutionDeviationPoints);
+   if(plan_status!=PLAN_VALID)
+      return EnumToString(plan_status);
+   AurumPositionSize size;
+   const AurumSizingStatus sizing_status=ReadPositionSize(signal,plan,size);
+   if(sizing_status!=SIZING_VALID)
+      return EnumToString(sizing_status);
+
+   MqlTradeRequest request;
+   if(!AurumDemoRequest(_Symbol,candidate.side,candidate.magic,InpExecutionDeviationPoints,quote,plan,size,
+                        signal.signal_id,request))
+      return "EXECUTION_REQUEST_INVALID";
+   MqlTradeCheckResult checked;
+   ZeroMemory(checked);
+   if(!ExecutionContextMatches(account,scope,snapshot,quote,plan))
+      return "EXECUTION_CONTEXT_CHANGED";
+   ResetLastError();
+   if(!OrderCheck(request,checked) || (checked.retcode!=0 && checked.retcode!=TRADE_RETCODE_DONE) ||
+      !AurumRiskNumber(checked.margin_free) || checked.margin_free<0)
+     {
+      PrintFormat("DEMO_EXECUTION_CHECK | signal=%s | retcode=%u | error=%d",
+                  signal.signal_id,checked.retcode,GetLastError());
+      return "EXECUTION_CHECK_REJECTED";
+     }
+   if(!ExecutionContextMatches(account,scope,snapshot,quote,plan))
+      return "EXECUTION_CONTEXT_CHANGED";
+   candidate.phase=EXEC_RESERVED;
+   if(!AurumAppendExecution(journal,candidate))
+      return "EXECUTION_STATE_UNAVAILABLE";
+   // A crash here leaves a durable reservation. Unknown outcomes always block further sends.
+   string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
+   if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
+      final_block="EXECUTION_BUDGET_CHANGED";
+   if(final_block=="" && !ExecutionContextMatches(account,scope,snapshot,quote,plan))
+      final_block="EXECUTION_CONTEXT_CHANGED";
+   if(final_block!="")
+     {
+      candidate.phase=EXEC_SETTLED;
+      if(!AurumAppendExecution(journal,candidate))
+         return "EXECUTION_STATE_UNAVAILABLE";
+      return final_block;
+     }
+
+   LastSubmittedSignal=signal.signal_id;
+   MqlTradeResult result;
+   ZeroMemory(result);
+   if(!AurumSubmitDemoRequest(account,request,result))
+     {
+      candidate.phase=EXEC_SETTLED;
+      return AurumAppendExecution(journal,candidate) ? "EXECUTION_TRADE_DISABLED" : "EXECUTION_STATE_UNAVAILABLE";
+     }
+   AccountRisk.InvalidateHistory();
+   candidate.order=result.order;
+   candidate.deal=result.deal;
+   candidate.retcode=result.retcode;
+   candidate.phase=result.retcode_external==0 ?
+                   AurumExecutionResponse(result.retcode,result.order,result.deal,candidate.attempt) : EXEC_AWAITING;
+   if(!AurumAppendExecution(journal,candidate))
+      return "EXECUTION_STATE_UNAVAILABLE";
+   if(candidate.phase==EXEC_RETRY)
+      return "EXECUTION_RETRY_WAIT_QUOTE";
+   return candidate.phase==EXEC_SETTLED ? "EXECUTION_REJECTED" : "EXECUTION_RECONCILE_PENDING";
+  }
+
+string ProcessDemoJournal(const int journal,const long header,const string account,const string scope,
+                          AurumExecutionRecord &candidate)
+  {
+   AurumExecutionRecord previous;
+   AurumExecutionRecord symbol_fill;
+   bool seen=false;
+   if(!AurumReadExecutions(journal,header,candidate,previous,symbol_fill,seen))
+      return "EXECUTION_STATE_UNAVAILABLE";
+   if(previous.signal!=0 && previous.magic!=InpRiskMagic)
+      return "EXECUTION_MAGIC_CHANGED";
+   if(AurumExecutionAccount()!=account || !AurumDemoAccount())
+      return "EXECUTION_CONTEXT_CHANGED";
+   if(AurumExecutionPending(previous))
+     {
+      const string pending=AurumReconcileExecution(previous,TimeTradeServer());
+      if(pending!="")
+        {
+         // Inspect active protection even before the order/deal becomes visible in history.
+         const string exposure=AurumExecutionExposure(_Symbol,InpRiskMagic,false);
+         return exposure=="EXECUTION_PROTECTION_MISSING" ? exposure : pending;
+        }
+      if(AurumExecutionAccount()!=account || !AurumDemoAccount())
+         return "EXECUTION_CONTEXT_CHANGED";
+      if(previous.deal!=0)
+        {
+         // Publish AU-013's daily entry floor before releasing the cross-chart reservation.
+         AurumAccountRiskResult settled_risk;
+         AccountRisk.InvalidateHistory();
+         AccountRisk.Read(_Symbol,RiskSettings,false,settled_risk);
+         if(settled_risk.history!=RISK_ACCOUNT_READY ||
+            (settled_risk.daily!=RISK_ACCOUNT_READY && settled_risk.daily!=DAILY_LOSS_LIMIT) ||
+            !AurumExecutionRiskSeesFill(previous.deal))
+            return "EXECUTION_RISK_RECONCILE_PENDING";
+        }
+      if(AurumExecutionAccount()!=account || !AurumDemoAccount())
+         return "EXECUTION_CONTEXT_CHANGED";
+      if(!AurumAppendExecution(journal,previous))
+         return "EXECUTION_STATE_UNAVAILABLE";
+      PrintFormat("DEMO_EXECUTION_RECONCILED | signal=%s | magic=%I64d | order=%I64u | deal=%I64u | retcode=%u",
+                  AurumExecutionSignalId(previous.signal),previous.magic,previous.order,previous.deal,previous.retcode);
+      // A fresh attempt, if any, will refresh all broker state on the next tick.
+      return previous.deal==0 ? "EXECUTION_NO_FILL_CONFIRMED" : "EXECUTION_FILL_RECONCILED";
+     }
+   const string exposure=AurumExecutionExposure(_Symbol,InpRiskMagic,false);
+   if(exposure!="")
+      return exposure;
+   if(candidate.signal==0)
+      return "";
+   if(seen && (previous.phase!=EXEC_RETRY || !AurumSameExecution(previous,candidate)))
+      return "EXECUTION_DUPLICATE_SIGNAL";
+   if(symbol_fill.deal!=0)
+     {
+      // A second terminal must observe the prior fill and position lifecycle for this symbol.
+      const string unsettled=AurumReconcileExecution(symbol_fill,TimeTradeServer());
+      if(unsettled!="")
+         return unsettled;
+     }
+   if(previous.phase==EXEC_RETRY)
+     {
+      ulong prior_order=0;
+      if(!AurumFindExecutionOrder(previous,TimeTradeServer(),prior_order) || prior_order!=0)
+         return "EXECUTION_RETRY_BROKER_EVIDENCE";
+     }
+   return TryDemoEntry(journal,account,scope,previous,seen,candidate);
+  }
+
+string RunDemoExecution(const string scope,const AurumSignalResult &signal,const bool eligible,
+                        const bool provision=false)
+  {
+   if(!AurumDemoAccount())
+      return "EXECUTION_DEMO_REQUIRED";
+   const string account=AurumExecutionAccount();
+   if(account=="")
+      return "EXECUTION_CONTEXT_CHANGED";
+   const string path="Aurum_execution_v1_"+AurumSignalDigest(account);
+   const string anchor=path+".lock";
+   const string journal_path=path+".bin";
+   if(!provision && !FileIsExist(anchor,FILE_COMMON))
+      return FileIsExist(journal_path,FILE_COMMON) ? "EXECUTION_STATE_UNAVAILABLE" : "EXECUTION_STATE_MISSING";
+   AurumExecutionRecord candidate;
+   ZeroMemory(candidate);
+   if(eligible)
+     {
+      candidate.signal=AurumSignalKey(scope,PERIOD_M15,signal.candidate.bar_time,
+                                      signal.candidate.kind,signal.candidate.action);
+      candidate.symbol=AurumSignalHash(_Symbol);
+      candidate.bar=signal.candidate.bar_time;
+      candidate.magic=InpRiskMagic;
+      candidate.side=signal.candidate.action==SETUP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+     }
+   const int lock=FileOpen(anchor,FILE_READ|FILE_WRITE|FILE_BIN|FILE_COMMON);
+   if(lock==INVALID_HANDLE)
+      return "EXECUTION_LOCK_UNAVAILABLE";
+   const long header=(long)AurumSignalHash(account+"|execution-v1");
+   const int journal=AurumOpenExecutionJournal(lock,journal_path,header,account,_Symbol,InpRiskMagic,
+                                             TimeTradeServer(),provision);
+   string status="EXECUTION_STATE_UNAVAILABLE";
+   if(journal!=INVALID_HANDLE)
+     {
+      if(provision)
+        {
+         AurumExecutionRecord latest,symbol_fill;
+         bool seen;
+         if(AurumReadExecutions(journal,header,candidate,latest,symbol_fill,seen) &&
+            (latest.signal==0 || latest.magic==InpRiskMagic) && AurumDemoAccount() &&
+            AurumExecutionAccount()==account)
+            status="EXECUTION_STATE_READY";
+        }
+      else
+         status=ProcessDemoJournal(journal,header,account,scope,candidate);
+      FileClose(journal);
+     }
+   FileClose(lock);
+   return status;
+  }
+
+void RecordExecutionAlert(const string status)
+  {
+   const bool critical=status=="EXECUTION_PROTECTION_MISSING" || status=="EXECUTION_STATE_UNAVAILABLE" ||
+                       status=="EXECUTION_STATE_MISSING" ||
+                       status=="EXECUTION_OWNERSHIP_UNKNOWN" || status=="EXECUTION_RETRY_BROKER_EVIDENCE" ||
+                       status=="EXECUTION_MAGIC_CHANGED";
+   if(critical && status!=LastExecutionAlert)
+      Print("CRITICAL | ",status," | symbol=",_Symbol);
+   LastExecutionAlert=critical ? status : "";
+  }
+
 void OnTick()
   {
    string header=StringFormat("Aurum v3 foundation\nSymbol: %s | Leverage aktual: 1:%I64d\n",
@@ -272,7 +535,7 @@ void OnTick()
    AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,account_risk);
    if(InpEmergencyKillSwitch || (!MQLInfoInteger(MQL_TESTER) && !TerminalInfoInteger(TERMINAL_CONNECTED)))
      {
-      Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus());
+      Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
       return;
      }
 
@@ -294,11 +557,11 @@ void OnTick()
    const string latest_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
    if(scope!=latest_scope)
      {
-      Comment(header,"WAIT | SIGNAL_ACCOUNT_CHANGED | SIGNAL ONLY");
+      Comment(header,"WAIT | SIGNAL_ACCOUNT_CHANGED");
       return;
      }
    AurumEvaluateSignal(status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
-                       InpRequireNewsFilter,InpRequireAI,signal);
+                       InpRequireNewsFilter,InpRequireAI,signal,InpEnableAutoTrade);
    if(status!=INDICATORS_READY)
      {
       AurumAddAccountRiskBlocks(account_risk,signal);
@@ -316,7 +579,7 @@ void OnTick()
       iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
       (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
      {
-      Comment(header,"WAIT | PLAN_CONTEXT_CHANGED | SIGNAL ONLY");
+      Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       return;
      }
    if(plan_status!=PLAN_VALID && plan_status!=PLAN_NOT_EVALUATED)
@@ -324,11 +587,34 @@ void OnTick()
    if(sizing_status!=SIZING_VALID && sizing_status!=SIZING_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(sizing_status));
    AurumAddAccountRiskBlocks(account_risk,signal);
+   if(InpEnableAutoTrade)
+     {
+      const bool eligible=signal.reason_count==0 && plan_status==PLAN_VALID && sizing_status==SIZING_VALID;
+      const datetime now=TimeTradeServer();
+      if(now!=LastExecutionCheck)
+        {
+         LastExecutionCheck=now;
+         ExecutionStatus=RunDemoExecution(scope,signal,eligible);
+         RecordExecutionAlert(ExecutionStatus);
+        }
+      if(ExecutionStatus!="")
+         AurumAddSignalReason(signal,ExecutionStatus);
+      if(signal.reason_count==0)
+         AurumAddSignalReason(signal,"EXECUTION_WAIT");
+     }
+   if(InpProvisionDemoExecutionState && ExecutionStatus!="")
+      AurumAddSignalBlock(signal,ExecutionStatus);
 
    const string candidate=SignalCandidate(signal,"\n");
    const string plan_text=TradePlanText(signal,plan_status,plan);
    const string size_text=PositionSizeText(sizing_status,size);
-   RecordSignalDiagnostic(scope,signal,plan_text+(size_text=="" ? "" : " | "+size_text));
+   if(InpSignalOnly)
+      RecordSignalDiagnostic(scope,signal,plan_text+(size_text=="" ? "" : " | "+size_text));
+   else
+     {
+      AurumSignalResult diagnostic=signal;
+      RecordSignalDiagnostic(scope,diagnostic,plan_text+(size_text=="" ? "" : " | "+size_text));
+     }
    Comment(header,SignalReasons(signal),regime_line,candidate=="" ? "" : "\n"+candidate,
            plan_text=="" ? "" : "\n"+plan_text,
            size_text=="" ? "" : "\n"+size_text,
@@ -352,8 +638,49 @@ void OnTrade()
    AccountRisk.InvalidateHistory();
   }
 
+void OnTradeTransaction(const MqlTradeTransaction &transaction,const MqlTradeRequest &request,
+                        const MqlTradeResult &result)
+  {
+   if(transaction.type!=TRADE_TRANSACTION_REQUEST)
+     {
+      AccountRisk.InvalidateHistory();
+      LastExecutionCheck=0;
+      return;
+     }
+   if(InpEnableAutoTrade && AurumDemoAccount() && request.action==TRADE_ACTION_DEAL &&
+      request.symbol==_Symbol && request.magic==(ulong)InpRiskMagic &&
+      LastSubmittedSignal!="" && request.comment==LastSubmittedSignal)
+     {
+      LastExecutionCheck=0;
+      PrintFormat("DEMO_EXECUTION_TRANSACTION | signal=%s | request=%u | retcode=%u | external=%d | order=%I64u | deal=%I64u",
+                  request.comment,result.request_id,result.retcode,result.retcode_external,result.order,result.deal);
+     }
+  }
+
+void OnTimer()
+  {
+   AurumSignalResult empty;
+   ZeroMemory(empty);
+   if(InpProvisionDemoExecutionState && InpSignalOnly && !InpEnableAutoTrade)
+     {
+      ExecutionStatus=RunDemoExecution("",empty,false,true);
+      RecordExecutionAlert(ExecutionStatus);
+      if(ExecutionStatus=="EXECUTION_STATE_READY")
+        {
+         Print("DEMO_EXECUTION | EXECUTION_STATE_READY");
+         EventKillTimer();
+        }
+      return;
+     }
+   if(!InpEnableAutoTrade)
+      return;
+   const string status=RunDemoExecution("",empty,false);
+   RecordExecutionAlert(status);
+  }
+
 void OnDeinit(const int reason)
   {
+   EventKillTimer();
    Indicators.Release();
    Comment("");
   }

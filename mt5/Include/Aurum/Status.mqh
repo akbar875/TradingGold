@@ -1,11 +1,11 @@
 #ifndef AURUM_STATUS_MQH
 #define AURUM_STATUS_MQH
 
-string AurumFoundationStatus()
+string AurumFoundationStatus(const bool signal_only)
   {
    if(!TerminalInfoInteger(TERMINAL_CONNECTED))
       return "WAIT | MT5_DISCONNECTED";
-   return "WAIT | ENGINE_NOT_IMPLEMENTED | SIGNAL ONLY";
+   return signal_only ? "WAIT | SIGNAL_ONLY_MODE" : "WAIT | EXECUTION_WAIT";
   }
 
 #endif

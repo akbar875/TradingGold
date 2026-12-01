@@ -19,14 +19,17 @@ def test_python_has_no_order_or_position_mutation_calls():
                     assert name not in banned, str(path)
 
 
-def test_ea_foundation_has_no_execution_api():
+def test_ea_only_submits_through_the_demo_adapter():
+    adapter = ROOT / "mt5/Include/Aurum/DemoExecution.mqh"
     for path in (ROOT / "mt5").rglob("*"):
         if path.suffix in (".mq5", ".mqh"):
             text = path.read_text()
             assert not re.search(
-                r"\b(OrderSend|OrderSendAsync|CTrade|PositionModify|PositionClose|OrderDelete)\b",
+                r"\b(OrderSend|OrderSendAsync|PositionModify|PositionClose|OrderDelete)\b",
                 text,
-            )
+            ), path
+            calls = re.findall(r"\b(?:CTrade|PositionOpen|Buy|Sell)\b", text)
+            assert calls == (["CTrade", "PositionOpen"] if path == adapter else []), path
 
 
 def test_presets_keep_auto_disabled():
@@ -44,6 +47,9 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpEnableAutoTrade") == "false", path
         assert settings.get("InpSignalOnly") == "true", path
         assert settings.get("InpDemoOnly") == "true", path
+        assert settings.get("InpRequireNewsFilter") == "true", path
+        assert settings.get("InpExecutionDeviationPoints") == "0", path
+        assert settings.get("InpProvisionDemoExecutionState") == "false", path
 
 
 def test_shared_python_mql_defaults_match():

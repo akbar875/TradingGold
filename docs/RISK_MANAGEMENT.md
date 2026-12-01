@@ -1,8 +1,8 @@
 # Risiko dan batas tahap fondasi
 
-EA fondasi tidak memiliki OrderSend/CTrade atau manajemen posisi. Semua input
-auto ditolak. Preset Demo_Conservative sengaja tetap non-eksekusi hingga AU-014
-dan seluruh dependensi selesai. Jangan memasang scaffold sebagai pengelola posisi.
+EA memakai signal-only pada kedua preset, termasuk Demo_Conservative.
+Eksekusi entry tersedia melalui pilihan eksplisit demo-auto, dengan kontrak
+di bawah. Pengelolaan posisi mengikuti AU-015.
 
 Default target: risiko 0,25% ekuitas, lot cap 0,05, daily loss 2%, entry/hari 3,
 posisi/symbol 1, margin 15% free margin, loss beruntun 3. Break-even 1R,
@@ -36,8 +36,8 @@ ekuitas, free margin, leverage aktual dan spesifikasi volume broker.
   kalkulasi yang tidak valid untuk fondasi XAUUSD ini.
 - Panel dan Journal menampilkan sizing indikatif atau reason code. Rencana
   kedaluwarsa, metadata invalid dan kegagalan API menghasilkan penolakan.
-  Aksi EA tetap `WAIT`. SL/TP server-side dan revalidasi pada tick eksekusi
-  mengikuti AU-014.
+  Aksi EA tetap `WAIT` dalam mode signal-only. AU-014 memeriksa kembali
+  rencana, sizing dan proteksi pada tick pengiriman.
 
 ## Proteksi akun AU-013
 
@@ -87,7 +87,65 @@ ekuitas, free margin, leverage aktual dan spesifikasi volume broker.
 Gate mengevaluasi izin entry dan menampilkan reason code pada alur WAIT.
 Kill switch mendahului analisis sinyal. Pemeriksaan akun tetap membaca state
 saat kill aktif. Jalur risiko hanya membaca posisi dan deal serta menulis state
-lokal. SL/TP broker tetap bergantung pada broker. Pengiriman order, reservasi slot
-lintas chart, revalidasi tepat sebelum kirim, dan pengelolaan SL mengikuti AU-014
-dan AU-015. MetaEditor, Strategy Tester, DST broker, dan SL existing pada terminal
-demo memerlukan verifikasi native.
+lokal. AU-014 memperbarui gate ini di bawah lock akun sebelum pengiriman.
+MetaEditor, Strategy Tester, DST broker, dan SL existing pada terminal demo
+memerlukan verifikasi native.
+
+## Eksekusi demo AU-014
+
+- Default kedua preset adalah `InpSignalOnly=true`, `InpEnableAutoTrade=false`,
+  `InpDemoOnly=true`. Mode demo-auto memerlukan pemilihan eksplisit
+  `InpSignalOnly=false` dan `InpEnableAutoTrade=true`. EA juga memeriksa
+  mode akun demo aktual, koneksi dan izin EA, terminal serta akun.
+  Akun real dan contest serta Strategy Tester diblokir di jalur kirim.
+  News unknown atau AI invalid saat diwajibkan tetap memblokir entry.
+  Fitur news bawaan menunggu AU-016. AI yang diwajibkan menunggu AU-022.
+- Sebelum entry, EA membaca ulang signal bar tertutup, quote, plan dan sizing,
+  memperbarui AU-013, memeriksa exposure, dan menjalankan `OrderCheck`.
+  Request market CTrade sinkron memuat SL dan TP sekaligus. Deviation dalam
+  points default 0, dan plan menguji ujung deviation yang merugikan terhadap
+  zona, risiko dan target R:R. EA memakai FOK bila didukung dan IOC pada
+  Market/Exchange yang hanya mendukung IOC. Request/Instant memakai FOK.
+  Broker dapat menerapkan harga market berdasarkan execution mode dan
+  likuiditas. Deviation dan proyeksi risiko tetap estimasi.
+- Satu lock eksklusif per akun dan server mencakup seluruh simbol pada
+  terminal lokal yang berbagi Common Files. Jurnal persisten merekam niat
+  sebelum kirim, ID sinyal, bar, magic, percobaan, retcode dan tiket.
+  Satu request yang masih ambigu mereservasi slot akun. EA menyimpan floor
+  entry harian AU-013 sebelum melepas reservasi yang sudah menghasilkan fill.
+  Entry berikutnya memerlukan riwayat risiko yang diperbarui. Jurnal menolak kandidat berulang
+  dan kandidat lain pada bar simbol yang sudah diklaim. Pengujian dan
+  deployment memakai satu mesin eksekusi per akun.
+- Untuk akun demo baru, jurnal dibuat sekali dalam mode signal-only dengan
+  `InpProvisionDemoExecutionState=true`. EA memeriksa bahwa magic belum
+  mempunyai posisi, order aktif atau riwayat transaksi sebelum membuat state.
+  Setelah Journal mencatat `EXECUTION_STATE_READY`, kembalikan input tersebut
+  ke `false`. Demo-auto memerlukan kedua berkas sejak awal dan menolak
+  membuat ulang berkas yang hilang.
+- Retry dibatasi sekali untuk requote atau price changed yang eksplisit,
+  tanpa tiket atau retcode eksternal, pada quote baru dan bar yang sama
+  setelah seluruh gate diperiksa ulang dan riwayat tidak menunjukkan order.
+  Timeout, hasil ambigu, atau respons dengan tiket menunggu rekonsiliasi.
+  Order aktif dan posisi netting asing di simbol yang sama memblokir kirim.
+  Deal, ownership, volume dan proteksi diperiksa dari riwayat dan posisi
+  broker. Ketika posisi sudah flat, rekonsiliasi membutuhkan bukti close
+  dan SL/TP di riwayat order. Status fill parsial menunggu bukti volume akhir.
+- Saat restart, EA membaca ulang jurnal dan mencocokkan order/deal lewat
+  ticket atau komentar ID sinyal, dengan pemeriksaan magic, simbol, arah dan
+  waktu. Bila broker mengubah komentar sebelum tiket sempat tersimpan, atau
+  riwayat belum lengkap, reservasi tetap terkunci hingga bukti dapat dibaca.
+  Timer memeriksa recovery termasuk saat chart sedang tanpa tick.
+  `EXECUTION_PROTECTION_MISSING`, `EXECUTION_STATE_MISSING`, `EXECUTION_STATE_UNAVAILABLE` dan
+  ownership yang ambigu menghasilkan alert kritis dan blokir entry baru.
+  Ketika ini terjadi, gunakan kill switch dan periksa order, deal, dan posisi
+  pada terminal demo. Pertahankan kedua berkas `Aurum_execution_v1_*.lock`
+  dan `Aurum_execution_v1_*.bin` di Common Files. Pulihkan state dari salinan
+  yang diketahui lengkap dan cocok dengan bukti broker. Opsi provision
+  dikhususkan untuk akun demo baru. Fase ini belum memiliki prosedur reset.
+- Journal terminal mencatat retcode, tiket serta respons `OnTradeTransaction`.
+  Hasil broker dapat tertunda. Bukti fill tercatat setelah rekonsiliasi.
+  Verifikasi compile dan perilaku broker tercantum di
+  [laporan tes AU-014](TEST_REPORT.md#au-014--eksekusi-demo-1-desember-2026).
+
+[Referensi filling dan execution mode MT5](https://www.mql5.com/en/docs/constants/environment_state/marketinfoconstants) ·
+[Referensi transaksi MT5](https://www.mql5.com/en/docs/event_handlers/ontradetransaction)
