@@ -9,6 +9,8 @@ setup M15. Kandidat teknikal BUY/SELL memiliki ID dan rincian skor heuristik.
 Jika kalkulasi lolos, EA menampilkan zona entry, SL, TP tunggal, R:R estimasi,
 dan waktu kedaluwarsa. Untuk rencana harga yang valid, EA memeriksa lot, margin,
 dan leverage aktual, lalu menampilkan hasil sizing indikatif atau alasan penolakan.
+Aurum juga memeriksa batas risiko akun, dengan baseline ekuitas dan status limit
+harian yang disimpan menurut hari broker.
 Aksi entry selalu `WAIT` dengan alasan yang diurutkan.
 Python, dashboard, dan EA fondasi ini tidak memiliki jalur order.
 Lihat [aturan strategi](docs/STRATEGY_RULES.md).

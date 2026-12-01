@@ -5,6 +5,7 @@
 #include <Aurum/Status.mqh>
 #include <Aurum/Signals.mqh>
 #include <Aurum/PositionSizing.mqh>
+#include <Aurum/AccountRiskState.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -16,6 +17,12 @@ input bool InpEmergencyKillSwitch = false;
 input double InpRiskPercentPerTrade = 0.25;
 input double InpMaxLot = 0.05;
 input double InpMaxMarginUseOfFreeMarginPercent = 15.0;
+input double InpMaxDailyLossPercent = 2.0;
+input int InpMaxEntriesPerDay = 3;
+input int InpMaxOpenPositionsPerSymbol = 1;
+input int InpMaxConsecutiveLosses = 3;
+input int InpLossCooldownMinutes = 60;
+input long InpRiskMagic = 260013;
 input int InpEmaM15Fast = 20;
 input int InpEmaM15Slow = 50;
 input int InpEmaH1Fast = 50;
@@ -48,6 +55,8 @@ AurumRegimeSettings RegimeSettings;
 AurumSetupSettings SetupSettings;
 AurumPlanSettings PlanSettings;
 AurumSizingSettings SizingSettings;
+AurumRiskSettings RiskSettings;
+AurumAccountRisk AccountRisk;
 string SetupClaimPath;
 datetime LastSetupClaim;
 
@@ -65,6 +74,17 @@ int OnInit()
    if(!AurumValidSizingSettings(SizingSettings))
      {
       Print("SIZING_SETTINGS_INVALID");
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   RiskSettings.max_daily_loss_percent=InpMaxDailyLossPercent;
+   RiskSettings.max_entries=InpMaxEntriesPerDay;
+   RiskSettings.max_positions=InpMaxOpenPositionsPerSymbol;
+   RiskSettings.max_losses=InpMaxConsecutiveLosses;
+   RiskSettings.cooldown_minutes=InpLossCooldownMinutes;
+   RiskSettings.magic=InpRiskMagic;
+   if(!AurumValidRiskSettings(RiskSettings))
+     {
+      Print("RISK_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
      }
 
@@ -122,7 +142,7 @@ int OnInit()
      }
    SetupClaimPath="";
    LastSetupClaim=0;
-   Comment("Aurum v3 foundation\n",AurumFoundationStatus());
+   Comment("Aurum v3 foundation\n",InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus());
    return INIT_SUCCEEDED;
   }
 
@@ -247,13 +267,15 @@ void OnTick()
   {
    string header=StringFormat("Aurum v3 foundation\nSymbol: %s | Leverage aktual: 1:%I64d\n",
                              _Symbol,AccountInfoInteger(ACCOUNT_LEVERAGE));
+   const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+   AurumAccountRiskResult account_risk;
+   AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,account_risk);
    if(InpEmergencyKillSwitch || (!MQLInfoInteger(MQL_TESTER) && !TerminalInfoInteger(TERMINAL_CONNECTED)))
      {
       Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus());
       return;
      }
 
-   const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
    AurumIndicatorSnapshot snapshot;
    const AurumIndicatorStatus status=Indicators.ReadLatest(snapshot);
    AurumRegimeResult regime;
@@ -279,6 +301,7 @@ void OnTick()
                        InpRequireNewsFilter,InpRequireAI,signal);
    if(status!=INDICATORS_READY)
      {
+      AurumAddAccountRiskBlocks(account_risk,signal);
       Comment(header,SignalReasons(signal),regime_line);
       return;
      }
@@ -300,6 +323,7 @@ void OnTick()
       AurumAddSignalBlock(signal,EnumToString(plan_status));
    if(sizing_status!=SIZING_VALID && sizing_status!=SIZING_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(sizing_status));
+   AurumAddAccountRiskBlocks(account_risk,signal);
 
    const string candidate=SignalCandidate(signal,"\n");
    const string plan_text=TradePlanText(signal,plan_status,plan);
@@ -321,6 +345,11 @@ void OnTick()
            "\nATR baseline: ",DoubleToString(snapshot.prior_atr_mean,8),
            " | Spread: ",DoubleToString(snapshot.spread_price,8),
            " | Range: ",DoubleToString(snapshot.range_price,8));
+  }
+
+void OnTrade()
+  {
+   AccountRisk.InvalidateHistory();
   }
 
 void OnDeinit(const int reason)

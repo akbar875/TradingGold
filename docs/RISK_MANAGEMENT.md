@@ -39,14 +39,55 @@ ekuitas, free margin, leverage aktual dan spesifikasi volume broker.
   Aksi EA tetap `WAIT`. SL/TP server-side dan revalidasi pada tick eksekusi
   mengikuti AU-014.
 
-## Gate akun dan eksekusi lanjutan
+## Proteksi akun AU-013
 
-News unknown ketika wajib, data stale, AI invalid ketika wajib, spread berlebih,
-state restart ambigu, kill switch dan daily gate harus memblokir entry baru.
+| Input EA | Default | Reason code saat terblokir |
+|---|---:|---|
+| `InpMaxDailyLossPercent` | 2,0 | `DAILY_LOSS_LIMIT` |
+| `InpMaxEntriesPerDay` | 3 | `DAILY_ENTRY_LIMIT` |
+| `InpMaxOpenPositionsPerSymbol` | 1 | `POSITION_LIMIT` |
+| `InpMaxConsecutiveLosses` dan `InpLossCooldownMinutes` | 3 dan 60 menit | `LOSS_COOLDOWN` |
+| `InpEmergencyKillSwitch` | false | `KILL_SWITCH` |
+| `InpRiskMagic` | 260013 | `POSITION_OWNERSHIP_AMBIGUOUS` jika kepemilikan tidak bisa direkonsiliasi |
 
-Daily baseline harus persist berdasarkan hari broker, memasukkan floating loss,
-dan tidak reset karena restart. Definisi rollover/timezone/DST harus terdokumentasi
-dan diuji sebelum eksekusi diaktifkan. Ownership account/symbol/magic/ticket dan
-reconciliation perlu diuji. SL tidak boleh dilonggarkan oleh trailing.
+- Hari risiko mengikuti tanggal server broker pada tick tanpa offset UTC
+  atau Jakarta tetap. Baseline memakai ekuitas akun termasuk P/L mengambang.
+  EA menangkapnya pada detik pertama hari broker bila riwayat hari itu masih
+  kosong. Di luar detik tersebut, bootstrap hanya boleh saat akun flat
+  dan riwayat hari itu kosong. Posisi carry dengan rollover terlewat atau
+  aktivitas yang sudah terjadi menghasilkan `RISK_BASELINE_UNAVAILABLE`
+  sampai hari yang dapat direkonsiliasi.
+- Ambang daily loss inklusif. Ekuitas pada atau di bawah baseline dikali
+  `(1 - batas/100)` mengunci gate untuk sisa hari broker, termasuk saat
+  ekuitas pulih. File harian di MT5 Common Files memakai kunci hash akun
+  dan server, dengan akses eksklusif lintas chart dan terminal di mesin yang
+  sama. File menyimpan baseline, kebijakan risiko, penanda limit, dan jumlah
+  entry tertinggi yang sudah dilihat. Riwayat yang menyusut, perubahan
+  kebijakan pada hari yang sama, data rusak, dan kegagalan akses menghasilkan
+  WAIT. Strategy Tester memakai state dalam memori yang terisolasi per run.
+- Entry harian menghitung tiket order unik dengan opening fill dan magic
+  Aurum pada hari broker tersebut, lintas simbol. Partial fill dari tiket
+  yang sama dihitung sekali per hari. Order yang terisi di dua hari dihitung
+  pada masing-masing hari. Posisi hedging milik Aurum dihitung per simbol
+  berdasarkan asal entry. Di netting, posisi asing memblokir simbol dan
+  posisi Aurum existing menghabiskan slot. Ownership campuran, reversal,
+  dan riwayat lifecycle yang tidak lengkap pada posisi Aurum memblokir entry.
+- Loss streak memakai posisi Aurum yang sudah tutup penuh. P/L bersih
+  menjumlahkan profit, komisi, swap, dan fee dari deal posisi. Partial close
+  masuk perhitungan saat posisi akhirnya flat. Hasil nol atau positif mereset
+  streak. Loss pada atau di atas ambang streak memulai cooldown dari waktu
+  deal penutup. Kemenangan berikutnya tidak mempersingkat cooldown. Riwayat
+  diulang saat startup, setelah event trade, pada hari baru, dan setiap 30
+  detik waktu tick saat terhubung. Riwayat yang gagal dibaca atau urutannya
+  ambigu memblokir entry.
+- Penyesuaian saldo atau deal non-trade pada hari aktif menghasilkan
+  `RISK_CASH_FLOW` untuk hari itu. Broker dengan komisi yang dibukukan sebagai
+  deal terpisah perlu divalidasi karena dapat memicu gate ini.
 
-Gate akun dan eksekusi lanjutan mengikuti AU-013 sampai AU-016, AU-028 dan AU-033.
+Gate mengevaluasi izin entry dan menampilkan reason code pada alur WAIT.
+Kill switch mendahului analisis sinyal. Pemeriksaan akun tetap membaca state
+saat kill aktif. Jalur risiko hanya membaca posisi dan deal serta menulis state
+lokal. SL/TP broker tetap bergantung pada broker. Pengiriman order, reservasi slot
+lintas chart, revalidasi tepat sebelum kirim, dan pengelolaan SL mengikuti AU-014
+dan AU-015. MetaEditor, Strategy Tester, DST broker, dan SL existing pada terminal
+demo memerlukan verifikasi native.

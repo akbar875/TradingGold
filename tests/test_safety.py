@@ -23,7 +23,10 @@ def test_ea_foundation_has_no_execution_api():
     for path in (ROOT / "mt5").rglob("*"):
         if path.suffix in (".mq5", ".mqh"):
             text = path.read_text()
-            assert not re.search(r"\b(OrderSend|OrderSendAsync|CTrade)\b", text)
+            assert not re.search(
+                r"\b(OrderSend|OrderSendAsync|CTrade|PositionModify|PositionClose|OrderDelete)\b",
+                text,
+            )
 
 
 def test_presets_keep_auto_disabled():
@@ -53,6 +56,12 @@ def test_shared_python_mql_defaults_match():
         "InpRequireLeverage2000": config.require_leverage_2000,
         "InpRequireNewsFilter": config.require_news_filter,
         "InpEmergencyKillSwitch": config.emergency_kill_switch,
+        "InpMaxDailyLossPercent": config.max_daily_loss_percent,
+        "InpMaxEntriesPerDay": config.max_entries_per_day,
+        "InpMaxOpenPositionsPerSymbol": config.max_open_positions_per_symbol,
+        "InpMaxConsecutiveLosses": config.max_consecutive_losses,
+        "InpLossCooldownMinutes": config.loss_cooldown_minutes,
+        "InpRiskMagic": config.risk_magic,
         "InpRiskPercentPerTrade": config.risk_percent_per_trade,
         "InpMaxLot": config.max_lot,
         "InpMaxMarginUseOfFreeMarginPercent": config.max_margin_use_percent,

@@ -1224,4 +1224,5 @@ int main() {
     CheckSignalIdentity();
     CheckTradePlan();
     CheckPositionSizing();
+    return 0;
 }

@@ -269,6 +269,33 @@ Compile MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`, exit 2,
 `reports/mql5-status.txt`). Strategy Tester, panel/Journal native, validasi
 perhitungan broker dan demo **NOT RUN** karena terminal tidak tersedia.
 
+## AU-013 — proteksi akun, 1 Desember 2026
+
+[PR #45](https://github.com/akbar875/TradingGold/pull/45), implementasi
+`697ada2`. Hasil CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/45/checks).
+
+`scripts/test_offline.ps1` **PASS** dengan Python 3.12.14 pada Windows,
+187 tes. Ruff, pemeriksaan format, mypy, doctor offline, dan hash keenam
+baseline lulus. Coverage branch config 99%, CLI 97%, data quality 99%, dan
+adapter MT5 98%.
+
+Fixture C++ menjalankan evaluator akun, rekonsiliasi deal/posisi, dan
+pembacaan/penulisan state produksi dengan stub terminal. MQL5 dynamic array
+dipetakan ke vector C++ dalam fixture. Kasus mencakup ambang daily loss
+inklusif, equity pulih setelah lock, dua instance membaca state bersama,
+restart, rollover, file rusak/terkunci/gagal ditulis, perubahan input,
+riwayat menyusut, akun flat dan posisi carry, cash flow, disconnect, serta
+pemisahan state Strategy Tester. Fixture juga mencakup deduplikasi partial
+fill, partial close, biaya, manual close, loss streak lintas hari, cooldown
+setelah restart, ownership hedging/netting, reversal, dan reason code.
+Tes safety memeriksa default kedua preset dan larangan API mutasi posisi.
+
+MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`, exit 2,
+`reports/mql5-status.txt`). Strategy Tester, rollover/DST broker dan
+SL existing pada terminal demo **NOT RUN** karena terminal tidak tersedia.
+Fixture membuktikan jalur gate bebas mutasi posisi. Konfirmasi SL server-side
+dan revalidasi tepat sebelum order terkait juga dengan AU-014 dan AU-015.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
