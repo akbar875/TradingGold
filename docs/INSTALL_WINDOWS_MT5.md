@@ -49,6 +49,10 @@ berbeda. Jangan menganggap perubahan YAML mengubah preset EA secara otomatis.
 Mulai dari preset signal-only. Gunakan hasil build yang sudah terverifikasi,
 akun demo, dan satu mesin eksekusi per akun. Baca
 [kontrak eksekusi dan prosedur recovery](RISK_MANAGEMENT.md#eksekusi-demo-au-014).
+Untuk akun demo baru, siapkan jurnal sekali dalam mode signal-only dengan
+`InpProvisionDemoExecutionState=true` hingga Journal mencatat
+`EXECUTION_STATE_READY`. Kembalikan input tersebut ke `false` sebelum
+memilih demo-auto.
 Dengan pengaturan news bawaan, panel tetap memblokir entry sampai gate news
 valid tersedia. Strategy Tester dapat memeriksa diagnostik closed-bar dan
 mode yang diblokir. Pengiriman CTrade hanya tersedia pada akun demo terminal.

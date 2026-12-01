@@ -100,7 +100,7 @@ bool AurumWriteExecutionHeader(const int handle,const long header)
   }
 
 int AurumOpenExecutionJournal(const int lock,const string path,const long header,const string account,
-                              const string symbol,const long magic,const datetime now)
+                              const string symbol,const long magic,const datetime now,const bool provision)
   {
    ResetLastError();
    const ulong size=FileSize(lock);
@@ -112,7 +112,7 @@ int AurumOpenExecutionJournal(const int lock,const string path,const long header
          return INVALID_HANDLE;
       return FileOpen(path,FILE_READ|FILE_WRITE|FILE_BIN|FILE_COMMON);
      }
-   if(FileIsExist(path,FILE_COMMON) || AurumExecutionExposure(symbol,magic,true)!="" ||
+   if(!provision || FileIsExist(path,FILE_COMMON) || AurumExecutionExposure(symbol,magic,true)!="" ||
       !AurumExecutionCleanHistory(magic,now) || AurumExecutionAccount()!=account || !AurumDemoAccount())
       return INVALID_HANDLE;
    const int journal=FileOpen(path,FILE_READ|FILE_WRITE|FILE_BIN|FILE_COMMON);

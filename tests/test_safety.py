@@ -49,6 +49,7 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpDemoOnly") == "true", path
         assert settings.get("InpRequireNewsFilter") == "true", path
         assert settings.get("InpExecutionDeviationPoints") == "0", path
+        assert settings.get("InpProvisionDemoExecutionState") == "false", path
 
 
 def test_shared_python_mql_defaults_match():

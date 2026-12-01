@@ -116,6 +116,12 @@ memerlukan verifikasi native.
   Entry berikutnya memerlukan riwayat risiko yang diperbarui. Jurnal menolak kandidat berulang
   dan kandidat lain pada bar simbol yang sudah diklaim. Pengujian dan
   deployment memakai satu mesin eksekusi per akun.
+- Untuk akun demo baru, jurnal dibuat sekali dalam mode signal-only dengan
+  `InpProvisionDemoExecutionState=true`. EA memeriksa bahwa magic belum
+  mempunyai posisi, order aktif atau riwayat transaksi sebelum membuat state.
+  Setelah Journal mencatat `EXECUTION_STATE_READY`, kembalikan input tersebut
+  ke `false`. Demo-auto memerlukan kedua berkas sejak awal dan menolak
+  membuat ulang berkas yang hilang.
 - Retry dibatasi sekali untuk requote atau price changed yang eksplisit,
   tanpa tiket atau retcode eksternal, pada quote baru dan bar yang sama
   setelah seluruh gate diperiksa ulang dan riwayat tidak menunjukkan order.
@@ -129,13 +135,13 @@ memerlukan verifikasi native.
   waktu. Bila broker mengubah komentar sebelum tiket sempat tersimpan, atau
   riwayat belum lengkap, reservasi tetap terkunci hingga bukti dapat dibaca.
   Timer memeriksa recovery termasuk saat chart sedang tanpa tick.
-  `EXECUTION_PROTECTION_MISSING`, `EXECUTION_STATE_UNAVAILABLE` dan
+  `EXECUTION_PROTECTION_MISSING`, `EXECUTION_STATE_MISSING`, `EXECUTION_STATE_UNAVAILABLE` dan
   ownership yang ambigu menghasilkan alert kritis dan blokir entry baru.
   Ketika ini terjadi, gunakan kill switch dan periksa order, deal, dan posisi
   pada terminal demo. Pertahankan kedua berkas `Aurum_execution_v1_*.lock`
-  dan `Aurum_execution_v1_*.bin` di Common Files. Berkas yang hilang, korup,
-  atau tidak dapat dibuka membutuhkan pemeriksaan sebelum melanjutkan.
-  Fase ini belum memiliki prosedur reset otomatis.
+  dan `Aurum_execution_v1_*.bin` di Common Files. Pulihkan state dari salinan
+  yang diketahui lengkap dan cocok dengan bukti broker. Opsi provision
+  dikhususkan untuk akun demo baru. Fase ini belum memiliki prosedur reset.
 - Journal terminal mencatat retcode, tiket serta respons `OnTradeTransaction`.
   Hasil broker dapat tertunda. Bukti fill tercatat setelah rekonsiliasi.
   Verifikasi compile dan perilaku broker tercantum di

@@ -31,7 +31,8 @@ Lihat [kontrak eksekusi](../RISK_MANAGEMENT.md#eksekusi-demo-au-014).
 - [x] Auto OFF dan demo-only menjadi default. Fixture mencakup deduplikasi
   setelah restart dan retcode request maupun bukti fill.
 - [x] Input invalid, akun di luar demo, SL/TP hilang, history belum lengkap,
-  atau state rusak menolak entry dan hasil sukses palsu.
+  atau state hilang/rusak menolak entry dan hasil sukses palsu. Provision
+  dilakukan secara eksplisit dalam signal-only pada akun demo baru.
 - [x] Suite offline PASS. Compile MetaEditor dan verifikasi native NOT RUN di
   [laporan tes AU-014](../TEST_REPORT.md#au-014--eksekusi-demo-1-desember-2026).
 - [x] Dokumentasi menyebut batas Common Files, ketergantungan news/AI dan

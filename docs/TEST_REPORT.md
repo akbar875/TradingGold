@@ -308,8 +308,8 @@ yang disimulasikan. Skenario mencakup BUY/SELL closed-bar, WAIT saat gate wajib
 unknown, SL/TP pada request, deviation dan filling, blokir akun real/contest
 dan Tester, nol pengiriman saat izin gagal, lock dua chart, restart dari
 reservasi, timeout dan fill terlambat, volume partial fill, kepemilikan salah,
-SL hilang, deduplikasi per bar, retry pada quote baru, state hilang/rusak dan
-kegagalan write/flush. Suite safety memeriksa kedua preset dan satu-satunya
+SL hilang, deduplikasi per bar, retry pada quote baru, provision eksplisit,
+blokir saat state hilang/rusak dan kegagalan write/flush. Suite safety memeriksa kedua preset dan satu-satunya
 lokasi pemanggilan CTrade, serta jalur Python/dashboard read-only.
 
 MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester, fill dan

@@ -314,7 +314,10 @@ void JournalRestartAndLateFill() {
     AurumExecutionRecord symbol_fill{};
     bool seen = false;
     const int lock = FileOpen("anchor", FILE_COMMON);
-    const int journal = AurumOpenExecutionJournal(lock, "journal", 123, account, "XAUUSDm", magic, execution_time);
+    assert(AurumOpenExecutionJournal(lock, "journal", 123, account, "XAUUSDm", magic, execution_time, false)
+           == INVALID_HANDLE);
+    assert(!FileIsExist("journal", FILE_COMMON));
+    const int journal = AurumOpenExecutionJournal(lock, "journal", 123, account, "XAUUSDm", magic, execution_time, true);
     assert(journal != INVALID_HANDLE);
     assert(AurumReadExecutions(journal, 123, candidate, latest, symbol_fill, seen) && !seen);
     assert(AurumExecutionAttempt(latest, candidate, seen) == 1);
@@ -338,7 +341,7 @@ void JournalRestartAndLateFill() {
     FileClose(lock);
 
     const int restart_lock = FileOpen("anchor", FILE_COMMON);
-    const int reopened = AurumOpenExecutionJournal(restart_lock, "journal", 123, account, "OTHER", magic, execution_time);
+    const int reopened = AurumOpenExecutionJournal(restart_lock, "journal", 123, account, "OTHER", magic, execution_time, false);
     assert(AurumReadExecutions(reopened, 123, other_chart, latest, symbol_fill, seen) && !seen);
     assert(AurumExecutionAttempt(latest, other_chart, seen) == 0);
     assert(AurumReconcileExecution(latest, execution_time + 1) == "EXECUTION_RECONCILE_PENDING");
@@ -377,8 +380,15 @@ void JournalRestartAndLateFill() {
     FileClose(reopened);
     demo.files.erase("journal");
     assert(FileSeek(restart_lock, 0, SEEK_SET));
-    assert(AurumOpenExecutionJournal(restart_lock, "journal", 123, account, "XAUUSDm", magic, execution_time) == INVALID_HANDLE);
+    assert(AurumOpenExecutionJournal(restart_lock, "journal", 123, account, "XAUUSDm", magic, execution_time, true) == INVALID_HANDLE);
     FileClose(restart_lock);
+    demo.files.erase("anchor");
+    demo.positions.clear();
+    const int missing_lock = FileOpen("anchor", FILE_COMMON);
+    assert(AurumOpenExecutionJournal(missing_lock, "journal", 123, account, "XAUUSDm", magic,
+                                     execution_time + 2, true) == INVALID_HANDLE);
+    assert(!FileIsExist("journal", FILE_COMMON));
+    FileClose(missing_lock);
 }
 
 void RetryAndCorruption() {
