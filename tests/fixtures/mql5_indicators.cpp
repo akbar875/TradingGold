@@ -39,6 +39,7 @@ struct MqlTick {
     datetime time;
     double bid;
     double ask;
+    long long time_msc = 0;
 };
 
 struct Fixture {
@@ -823,7 +824,14 @@ void CheckSignalScoring() {
             assert(result.technical_score == 100 && result.candidate.action == side);
             assert(result.candidate.kind == (breakout ? BREAKOUT_RETEST : TREND_PULLBACK));
             assert(result.candidate.reason == SETUP_CONFIRMED && !result.signal_id.empty());
-            ExpectSignalReasons(result, {"ENGINE_NOT_IMPLEMENTED"});
+            ExpectSignalReasons(result, {"SIGNAL_ONLY_MODE"});
+            const auto valid = input.Evaluate();
+            AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
+                                INDICATORS_READY, valid, scope, false, false, result, true);
+            assert(result.reason_count == 0 && result.candidate.action == side);
+            AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
+                                INDICATORS_READY, valid, scope, true, true, result, true);
+            ExpectSignalReasons(result, {"NEWS_UNKNOWN", "AI_UNAVAILABLE"});
             int total_weight = 0;
             for (const auto &part : result.parts) {
                 assert(part.passed && !part.rule.empty());
@@ -980,9 +988,9 @@ void CheckTradePlan() {
     AurumPlanBroker broker = broker_defaults;
     AurumTradePlan plan{};
     auto candidate = input.Evaluate();
-    const auto evaluate = [&](datetime now) {
+    const auto evaluate = [&](datetime now, int deviation_points = 0) {
         return AurumEvaluateTradePlan(input.snapshot, candidate, input.history, input.settings,
-                                      settings, broker, input.tick, now, plan);
+                                      settings, broker, input.tick, now, plan, deviation_points);
     };
     const auto expect_wait = [&](AurumPlanStatus expected) {
         plan.entry = 100;
@@ -1001,6 +1009,12 @@ void CheckTradePlan() {
     near(plan.take_profit, 104.85);
     near(plan.spread, 0.125);
     assert(plan.net_rr >= 2.0 && plan.expires_at == input.tick.time + 30 && plan.obstacle_close_price == 0);
+    assert(evaluate(input.tick.time, 5) == PLAN_VALID);
+    near(plan.entry, input.tick.ask);
+    near(plan.take_profit, 105.0);
+    assert(plan.net_rr >= 2.0);
+    assert(evaluate(input.tick.time, 30) == PLAN_ENTRY_OUTSIDE_ZONE);
+    assert(plan.entry == 0 && plan.take_profit == 0);
 
     input.history.bars[3].high = 106.0;
     input.history.bars[8].high = 105.1;
@@ -1070,7 +1084,7 @@ void CheckTradePlan() {
     expect_wait(PLAN_INPUT_INVALID);
 
     AurumSignalResult signal{};
-    AurumAddSignalReason(signal, "ENGINE_NOT_IMPLEMENTED");
+    AurumAddSignalReason(signal, "SIGNAL_ONLY_MODE");
     AurumAddSignalBlock(signal, "PLAN_RR_TOO_LOW");
     ExpectSignalReasons(signal, {"PLAN_RR_TOO_LOW"});
     signal = {};

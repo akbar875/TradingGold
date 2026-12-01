@@ -18,6 +18,9 @@
   terurut, serta ID kandidat dan deduplikasi Journal dalam scope akun broker.
 - AU-011: plan indikatif entry MARKET, SL struktur + ATR, satu TP, R:R estimasi,
   pembulatan tick, dan pemeriksaan jarak broker. Aksi entry tetap WAIT.
+- AU-014: jalur entry demo opt-in di EA dengan SL/TP pada request, preflight
+  broker, state persisten per akun, retry terbatas, dan rekonsiliasi order/deal.
+  Kedua preset tetap signal-only.
 
 ## 0.3.0.dev0 — 22 November 2026
 

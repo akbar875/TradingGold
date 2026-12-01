@@ -148,13 +148,13 @@ Bobot AU-010 tetap dan totalnya 100. EA tidak memakai ambang skor tambahan.
 Skor mengukur dukungan aturan heuristik. Probabilitas model memiliki kontrak
 tersendiri pada bridge AU-021.
 
-Keputusan entry selalu `WAIT`. Panel memakai alasan utama dan menampilkan
+Pada mode signal-only, keputusan entry selalu `WAIT`. Panel memakai alasan utama dan menampilkan
 gate gagal lain yang dapat dievaluasi. Prioritasnya mencakup kill switch dan
 koneksi, validitas akun/data, lonjakan ATR dan spread bar, news, konflik arah
 dan validitas setup, lalu AI. Ketika prasyarat data gagal, gate yang bergantung
 pada data itu dilewati. Bila news diwajibkan, `NEWS_UNKNOWN` memblokir entry.
-Bila AI diwajibkan, `AI_UNAVAILABLE` juga tercatat. `ENGINE_NOT_IMPLEMENTED`
-dipakai ketika tidak ada gate lain yang gagal. Kandidat teknikal yang valid
+Bila AI diwajibkan, `AI_UNAVAILABLE` juga tercatat. `SIGNAL_ONLY_MODE`
+dipakai pada mode signal-only ketika tidak ada gate lain yang gagal. Kandidat teknikal yang valid
 dapat tetap terlihat dengan skor meskipun news atau AI memblokir entry.
 Kedua preset tetap signal-only, auto trade nonaktif, dan demo-only.
 
@@ -173,8 +173,8 @@ bar aktif bisa dicatat sekali saat upgrade. `DUPLICATE_SIGNAL` menandai event ya
 sudah diklaim, dengan kandidat tetap terlihat di panel. File rusak atau akses
 gagal menghasilkan `SETUP_STATE_UNAVAILABLE` dan mengosongkan kandidat. Jika
 proses terhenti setelah timestamp tersimpan dan sebelum penulisan Journal,
-event bisa terlewat. Strategy Tester memakai memori per run. State eksekusi dan
-rekonsiliasi order mengikuti AU-014.
+event bisa terlewat. Strategy Tester memakai memori per run. AU-014 memiliki
+[state eksekusi persisten](RISK_MANAGEMENT.md#eksekusi-demo-au-014).
 
 ## Rencana entry, SL dan TP AU-011
 
@@ -221,8 +221,9 @@ plan. Jika masih ada kandidat teknikal, alasan plan muncul bersama gate yang
 relevan. `NEWS_UNKNOWN` dan `AI_UNAVAILABLE` ketika diwajibkan tetap memblokir
 entry. Journal mencatat hasil plan dari evaluasi kandidat pertama yang berhasil
 diklaim pada bar tersebut. Panel memperbarui hasil pada tick berikutnya tanpa
-mengulang event Journal. Aksi entry selalu `WAIT` pada fondasi ini.
+mengulang event Journal. Aksi mode signal-only selalu `WAIT`.
 
-AU-012 menghitung lot dan margin. AU-014 menangani revalidasi pada tick
-eksekusi serta proteksi order di server. Partial TP mengikuti AU-015.
+AU-012 menghitung lot dan margin. Pada tick eksekusi demo, AU-014 menghitung
+ulang plan serta memperhitungkan harga merugikan sesuai deviation sebelum
+memeriksa target R:R dan jarak SL. Partial TP mengikuti AU-015.
 Lihat [aturan jarak MetaQuotes](https://www.mql5.com/en/book/automation/symbols/symbols_spreads_levels).

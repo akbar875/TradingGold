@@ -1,8 +1,8 @@
 # Instalasi Windows dan MT5
 
 Ikuti README untuk venv dan instalasi paket. Ekstra `[mt5]` hanya untuk Windows
-desktop dengan terminal yang sudah login. Gunakan akun demo saat kelak pengujian
-integrasi tersedia; scaffold ini tidak mengeksekusi atau mengelola posisi.
+desktop dengan terminal yang sudah login. Gunakan akun demo untuk verifikasi
+integrasi. Kedua preset tetap signal-only dan pengelolaan posisi mengikuti AU-015.
 
 1. Di MT5 pilih File > Open Data Folder.
 2. Salin mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5 ke MQL5/Experts dan folder
@@ -43,6 +43,15 @@ NOT RUN bila MetaEditor tidak tersedia.
 `METAEDITOR_PATH` dapat ditentukan melalui environment. .env.example hanya contoh;
 script tidak otomatis memuat .env. Source build dan data terminal memiliki lokasi
 berbeda. Jangan menganggap perubahan YAML mengubah preset EA secara otomatis.
+
+## Verifikasi eksekusi demo
+
+Mulai dari preset signal-only. Gunakan hasil build yang sudah terverifikasi,
+akun demo, dan satu mesin eksekusi per akun. Baca
+[kontrak eksekusi dan prosedur recovery](RISK_MANAGEMENT.md#eksekusi-demo-au-014).
+Dengan pengaturan news bawaan, panel tetap memblokir entry sampai gate news
+valid tersedia. Strategy Tester dapat memeriksa diagnostik closed-bar dan
+mode yang diblokir. Pengiriman CTrade hanya tersedia pada akun demo terminal.
 
 ## Diagnostik dan history Python
 

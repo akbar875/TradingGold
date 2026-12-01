@@ -11,9 +11,12 @@ dan waktu kedaluwarsa. Untuk rencana harga yang valid, EA memeriksa lot, margin,
 dan leverage aktual, lalu menampilkan hasil sizing indikatif atau alasan penolakan.
 Aurum juga memeriksa batas risiko akun, dengan baseline ekuitas dan status limit
 harian yang disimpan menurut hari broker.
-Aksi entry selalu `WAIT` dengan alasan yang diurutkan.
-Python, dashboard, dan EA fondasi ini tidak memiliki jalur order.
-Lihat [aturan strategi](docs/STRATEGY_RULES.md).
+Dalam mode default, aksi entry selalu `WAIT` dengan alasan yang diurutkan.
+EA memiliki jalur opt-in khusus akun demo dengan pemeriksaan broker, SL/TP
+dan rekonsiliasi persisten. Python dan dashboard tetap read-only terhadap broker.
+News dan AI yang diwajibkan memblokir entry saat statusnya belum valid.
+Lihat [aturan strategi](docs/STRATEGY_RULES.md) dan
+[kontrak eksekusi demo](docs/RISK_MANAGEMENT.md#eksekusi-demo-au-014).
 
 ## Mulai di Windows
 
@@ -68,7 +71,7 @@ koneksi tetap belum diperiksa; tidak ada harga atau performa buatan.
 
 ```text
 python/aurum/       konfigurasi, kontrak tipe, validator closed-bar, doctor dan history MT5
-mt5/               EA diagnostik closed-bar, skor teknikal, preset non-eksekusi
+mt5/               EA closed-bar, proteksi akun, jalur demo opt-in, preset signal-only
 dashboard/         Streamlit read-only
 config/            default aman dan kontrak JSON Schema bridge
 tests/             tes offline fondasi dan kasus negatif

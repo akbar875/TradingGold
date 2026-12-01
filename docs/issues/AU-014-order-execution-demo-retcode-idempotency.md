@@ -1,11 +1,11 @@
 # [AU-014] Order execution demo, retcode, idempotency
 
-- Status: OPEN
+- Status: implementasi fondasi tersedia, verifikasi native NOT RUN
 - Priority: P0
 - Epic / label: area:mql5, priority:P0, type:feature
 - Dependencies: AU-013
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #14](https://github.com/akbar875/TradingGold/issues/14)
+- PR/commit: lihat riwayat Git.
 
 ## Latar belakang
 
@@ -13,25 +13,29 @@ Tidak ada double execution atau order tanpa SL.
 
 ## Scope dan deliverable
 
-CTrade, slippage/deviation, filling modes, retry safe, OnTradeTransaction, unique signal ID.
-
-File/modul terkait: mt5/Experts/, mt5/Include/Aurum/, mt5/Presets/. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+EA demo memakai CTrade, preflight broker, SL/TP pada request, deviation dan
+filling broker, retry terbatas, OnTradeTransaction, dan jurnal persisten
+berbasis ID sinyal. Pengaman news dan AI yang diwajibkan tetap fail-closed.
+Lihat [kontrak eksekusi](../RISK_MANAGEMENT.md#eksekusi-demo-au-014).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
+- [x] Verifikasi AU-013 dan kontrak input/output admin EA, sinyal, sizing dan risiko.
+- [x] Implementasikan eksekusi demo dan rekonsiliasi fail-closed dengan reason code.
+- [x] Tambahkan fixture request, jurnal, retry dan rekonsiliasi serta regresi preset.
+- [x] Perbarui dokumentasi, konfigurasi, serta laporan tes.
 - [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
 
 ## Acceptance criteria
 
-- [ ] Auto OFF default; DEMO only default; no duplicate entry; logs retcodes.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Auto OFF dan demo-only menjadi default. Fixture mencakup deduplikasi
+  setelah restart dan retcode request maupun bukti fill.
+- [x] Input invalid, akun di luar demo, SL/TP hilang, history belum lengkap,
+  atau state rusak menolak entry dan hasil sukses palsu.
+- [ ] Tes offline dan verifikasi native tercatat di
+  [laporan tes AU-014](../TEST_REPORT.md#au-014--eksekusi-demo-1-desember-2026).
+- [x] Dokumentasi menyebut batas Common Files, ketergantungan news/AI dan
+  status verifikasi native.
 
 ## Skenario tes
 
