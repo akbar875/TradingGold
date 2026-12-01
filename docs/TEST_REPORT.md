@@ -271,6 +271,9 @@ perhitungan broker dan demo **NOT RUN** karena terminal tidak tersedia.
 
 ## AU-013 — proteksi akun, 1 Desember 2026
 
+[PR #45](https://github.com/akbar875/TradingGold/pull/45), implementasi
+`697ada2`. Hasil CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/45/checks).
+
 `scripts/test_offline.ps1` **PASS** dengan Python 3.12.14 pada Windows,
 187 tes. Ruff, pemeriksaan format, mypy, doctor offline, dan hash keenam
 baseline lulus. Coverage branch config 99%, CLI 97%, data quality 99%, dan

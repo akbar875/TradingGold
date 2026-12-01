@@ -1,10 +1,11 @@
 # [AU-013] Proteksi akun: drawdown, frekuensi, cooldown, kill switch
 
-- Status: OPEN
+- Status: DONE (fondasi terverifikasi offline, MetaEditor dan terminal NOT RUN)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-012
 - Publication: [GitHub #13](https://github.com/akbar875/TradingGold/issues/13)
+- PR/commit: [PR #45](https://github.com/akbar875/TradingGold/pull/45), implementasi `697ada2`.
 
 ## Latar belakang
 
@@ -24,7 +25,7 @@ menjelaskan cakupan akun, rollover, ownership, dan kondisi fail-closed.
 - [x] Implementasikan gate dengan reason code dan jalur fail-closed.
 - [x] Tambahkan fixture terminal offline dan regresi preset.
 - [x] Perbarui konfigurasi, aturan risiko, arsitektur, dan laporan tes.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit beserta bukti tes.
 
 ## Acceptance criteria
 
