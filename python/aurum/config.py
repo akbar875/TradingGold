@@ -48,6 +48,8 @@ class Settings:
     max_open_positions_per_symbol: int = 1
     max_margin_use_percent: float = 15.0
     max_consecutive_losses: int = 3
+    loss_cooldown_minutes: int = 60
+    risk_magic: int = 260013
     break_even_at_r: float = 1.0
     trailing_start_r: float = 1.5
     max_stop_distance_atr: float = 3.0
@@ -86,6 +88,16 @@ class Settings:
             raise ValueError("CONFIG_CONFIRMATION_TIMEFRAMES_UNSUPPORTED")
         if self.risk_percent_per_trade > 100 or self.max_daily_loss_percent > 100:
             raise ValueError("CONFIG_RISK_PERCENT_INVALID")
+        for name in (
+            "max_entries_per_day",
+            "max_open_positions_per_symbol",
+            "max_consecutive_losses",
+            "loss_cooldown_minutes",
+        ):
+            if getattr(self, name) >= 2**31:
+                raise ValueError(f"CONFIG_INVALID: {name}")
+        if self.risk_magic >= 2**63:
+            raise ValueError("CONFIG_INVALID: risk_magic")
         if self.max_margin_use_percent > 100 or self.min_planned_rr < 2:
             raise ValueError("CONFIG_MARGIN_OR_RR_INVALID")
         # Foundation deliberately cannot enable execution, even on demo.

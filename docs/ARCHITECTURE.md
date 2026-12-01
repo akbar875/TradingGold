@@ -19,6 +19,9 @@ aksi WAIT dengan alasan terurut. Kandidat teknikal memiliki ID dan rincian skor
 heuristik. EA menghitung rencana indikatif entry, SL, dan TP memakai snapshot
 yang sama, quote Bid/Ask, dan properti simbol. Evaluator sizing memakai rencana
 harga itu dan snapshot ekuitas, free margin, leverage, serta batas volume broker.
+Proteksi akun menggunakan ekuitas pada tick, riwayat deal, posisi aktif, dan
+file harian eksklusif di MT5 Common Files. Evaluasi akun berjalan terpisah
+dari pembentukan kandidat berbasis candle tertutup.
 Dashboard menampilkan empty states.
 
 ## Kontrak dan peta pengembangan
@@ -35,7 +38,7 @@ Dashboard menampilkan empty states.
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Snapshot indikator M15/H1/H4, filter regime, setup, skor teknikal, reason codes, deduplikasi event, rencana entry/SL/TP dan sizing indikatif | AU-007 sampai AU-012, verifikasi offline. Risiko akun, eksekusi, pengelolaan posisi, sesi/news dan integrasi AI mengikuti AU-013 sampai AU-016 dan AU-022. |
+| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing indikatif, dan proteksi akun | AU-007 sampai AU-013, verifikasi offline. Eksekusi, pengelolaan posisi, sesi/news dan integrasi AI mengikuti AU-014 sampai AU-016 dan AU-022. |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong

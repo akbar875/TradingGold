@@ -5,7 +5,7 @@
 #include <Aurum/SetupClaims.mqh>
 
 #define AURUM_SCORE_PARTS 6
-#define AURUM_SIGNAL_REASONS 12
+#define AURUM_SIGNAL_REASONS 20
 
 struct AurumScorePart
   {
