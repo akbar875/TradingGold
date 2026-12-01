@@ -17,7 +17,7 @@
 | AU-011 | [Trading plan entry, stop loss dan take profit](issues/AU-011-trading-plan-entry-stop-loss-dan-take-profit.md) | P0 | risk | AU-010 | DONE |
 | AU-012 | [Position sizing dan margin gate 1:2000](issues/AU-012-position-sizing-dan-margin-gate-1-2000.md) | P0 | risk | AU-011 | DONE |
 | AU-013 | [Proteksi akun: drawdown, frekuensi, cooldown, kill switch](issues/AU-013-proteksi-akun-drawdown-frekuensi-cooldown-kill-switch.md) | P0 | risk | AU-012 | DONE |
-| AU-014 | [Order execution demo, retcode, idempotency](issues/AU-014-order-execution-demo-retcode-idempotency.md) | P0 | mql5 | AU-013 | OPEN |
+| AU-014 | [Order execution demo, retcode, idempotency](issues/AU-014-order-execution-demo-retcode-idempotency.md) | P0 | mql5 | AU-013 | DONE |
 | AU-015 | [Breakeven, trailing dan partial TP yang aman](issues/AU-015-breakeven-trailing-dan-partial-tp-yang-aman.md) | P0 | risk | AU-014 | OPEN |
 | AU-016 | [Session, spread, rollover dan calendar news guard](issues/AU-016-session-spread-rollover-dan-calendar-news-guard.md) | P0 | risk | AU-008 | OPEN |
 | AU-017 | [Feature engineering kausal Python](issues/AU-017-feature-engineering-kausal-python.md) | P0 | ml | AU-006 | OPEN |

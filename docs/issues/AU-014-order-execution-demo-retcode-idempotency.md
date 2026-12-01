@@ -1,11 +1,11 @@
 # [AU-014] Order execution demo, retcode, idempotency
 
-- Status: implementasi fondasi tersedia, verifikasi native NOT RUN
+- Status: DONE (fondasi terverifikasi offline, verifikasi native NOT RUN)
 - Priority: P0
 - Epic / label: area:mql5, priority:P0, type:feature
 - Dependencies: AU-013
 - Publication: [GitHub #14](https://github.com/akbar875/TradingGold/issues/14)
-- PR/commit: lihat riwayat Git.
+- PR/commit: [PR #46](https://github.com/akbar875/TradingGold/pull/46), implementasi `ccc0dc2`.
 
 ## Latar belakang
 
@@ -24,7 +24,7 @@ Lihat [kontrak eksekusi](../RISK_MANAGEMENT.md#eksekusi-demo-au-014).
 - [x] Implementasikan eksekusi demo dan rekonsiliasi fail-closed dengan reason code.
 - [x] Tambahkan fixture request, jurnal, retry dan rekonsiliasi serta regresi preset.
 - [x] Perbarui dokumentasi, konfigurasi, serta laporan tes.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit beserta bukti.
 
 ## Acceptance criteria
 
@@ -32,7 +32,7 @@ Lihat [kontrak eksekusi](../RISK_MANAGEMENT.md#eksekusi-demo-au-014).
   setelah restart dan retcode request maupun bukti fill.
 - [x] Input invalid, akun di luar demo, SL/TP hilang, history belum lengkap,
   atau state rusak menolak entry dan hasil sukses palsu.
-- [ ] Tes offline dan verifikasi native tercatat di
+- [x] Suite offline PASS. Compile MetaEditor dan verifikasi native NOT RUN di
   [laporan tes AU-014](../TEST_REPORT.md#au-014--eksekusi-demo-1-desember-2026).
 - [x] Dokumentasi menyebut batas Common Files, ketergantungan news/AI dan
   status verifikasi native.

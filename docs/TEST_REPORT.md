@@ -298,6 +298,11 @@ dan revalidasi tepat sebelum order terkait juga dengan AU-014 dan AU-015.
 
 ## AU-014 — eksekusi demo, 1 Desember 2026
 
+[PR #46](https://github.com/akbar875/TradingGold/pull/46), implementasi
+`ccc0dc2`. `scripts/test_offline.ps1` **PASS** pada Windows dengan Python
+3.12.14 dan 188 tes. Ruff, format, mypy, doctor offline, dan hash keenam
+baseline lulus. Lihat juga [checks PR](https://github.com/akbar875/TradingGold/pull/46/checks).
+
 Fixture offline memakai source journal dan adapter broker dengan API terminal
 yang disimulasikan. Skenario mencakup BUY/SELL closed-bar, WAIT saat gate wajib
 unknown, SL/TP pada request, deviation dan filling, blokir akun real/contest
