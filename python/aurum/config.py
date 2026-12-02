@@ -10,6 +10,16 @@ import yaml
 
 from aurum.data_quality import HistoryPolicy
 
+_MARKET_MINUTE_LIMITS = {
+    "active_session_start_minute": 1439,
+    "active_session_end_minute": 1440,
+    "rollover_minute": 1439,
+    "rollover_minutes_before": 720,
+    "rollover_minutes_after": 720,
+    "news_minutes_before": 1440,
+    "news_minutes_after": 1440,
+}
+
 
 class _ConfigLoader(yaml.SafeLoader):
     def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Hashable, Any]:
@@ -40,6 +50,13 @@ class Settings:
     require_leverage_2000: bool = True
     require_ai: bool = False
     require_news_filter: bool = True
+    active_session_start_minute: int = 0
+    active_session_end_minute: int = 1440
+    rollover_minute: int = 0
+    rollover_minutes_before: int = 15
+    rollover_minutes_after: int = 15
+    news_minutes_before: int = 30
+    news_minutes_after: int = 15
     emergency_kill_switch: bool = False
     risk_percent_per_trade: float = 0.25
     max_lot: float = 0.05
@@ -67,6 +84,8 @@ class Settings:
             value = getattr(self, name)
             if isinstance(default, bool):
                 valid = type(value) is bool
+            elif name in _MARKET_MINUTE_LIMITS:
+                valid = type(value) is int and 0 <= value <= _MARKET_MINUTE_LIMITS[name]
             elif isinstance(default, int):
                 valid = type(value) is int and value > 0
             elif isinstance(default, float):
@@ -100,6 +119,11 @@ class Settings:
             raise ValueError("CONFIG_INVALID: risk_magic")
         if self.max_margin_use_percent > 100 or self.min_planned_rr < 2:
             raise ValueError("CONFIG_MARGIN_OR_RR_INVALID")
+        if (
+            self.active_session_start_minute == self.active_session_end_minute
+            or self.rollover_minutes_before + self.rollover_minutes_after >= 1440
+        ):
+            raise ValueError("CONFIG_MARKET_WINDOW_INVALID")
         # Foundation deliberately cannot enable execution, even on demo.
         if self.auto_trade or not self.signal_only or not self.demo_only:
             raise ValueError("EXECUTION_NOT_IMPLEMENTED: gunakan SIGNAL_ONLY")

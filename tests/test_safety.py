@@ -36,6 +36,20 @@ def test_ea_only_submits_through_the_demo_adapters():
             assert calls == adapters.get(path, []), path
 
 
+def test_demo_entry_revalidates_market_after_reservation_and_settles_before_submit():
+    source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
+    entry = source.split("string TryDemoEntry", 1)[1].split("bool ManageChartPositions", 1)[0]
+    final_check = entry.split("candidate.phase=EXEC_RESERVED;", 1)[1]
+    before_submit = final_check.split("AurumSubmitDemoRequest(", 1)[0]
+    assert before_submit.index("ReadEntryMarketSafety(") < before_submit.index(
+        "AurumMarketEntryBlock("
+    )
+    cancellation = before_submit.split('if(final_block!="")', 1)[1]
+    assert "candidate.phase=EXEC_SETTLED;" in cancellation
+    assert "AurumAppendExecution(journal,candidate)" in cancellation
+    assert "return final_block;" in cancellation
+
+
 def test_presets_keep_auto_disabled():
     presets = sorted(PRESETS.glob("*.set"))
     required = {"Signal_Only.set", "Demo_Conservative.set"}
@@ -52,6 +66,7 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpSignalOnly") == "true", path
         assert settings.get("InpDemoOnly") == "true", path
         assert settings.get("InpRequireNewsFilter") == "true", path
+        assert settings.get("InpTesterNewsFixture") == "false", path
         assert settings.get("InpExecutionDeviationPoints") == "0", path
         assert settings.get("InpProvisionDemoExecutionState") == "false", path
         assert settings.get("InpPartialTp") == "false", path
@@ -66,6 +81,13 @@ def test_shared_python_mql_defaults_match():
         "InpRequireAI": config.require_ai,
         "InpRequireLeverage2000": config.require_leverage_2000,
         "InpRequireNewsFilter": config.require_news_filter,
+        "InpActiveSessionStartMinute": config.active_session_start_minute,
+        "InpActiveSessionEndMinute": config.active_session_end_minute,
+        "InpRolloverMinute": config.rollover_minute,
+        "InpRolloverMinutesBefore": config.rollover_minutes_before,
+        "InpRolloverMinutesAfter": config.rollover_minutes_after,
+        "InpNewsMinutesBefore": config.news_minutes_before,
+        "InpNewsMinutesAfter": config.news_minutes_after,
         "InpEmergencyKillSwitch": config.emergency_kill_switch,
         "InpMaxDailyLossPercent": config.max_daily_loss_percent,
         "InpMaxEntriesPerDay": config.max_entries_per_day,

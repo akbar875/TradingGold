@@ -340,6 +340,32 @@ MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester dan verifikasi
 broker demo **NOT RUN** karena terminal tidak tersedia. Simulasi belum
 memverifikasi retcode, komentar order, dan fill pada broker native.
 
+## AU-016 — guard pasar dan kalender, 2 Desember 2026
+
+[PR #48](https://github.com/akbar875/TradingGold/pull/48), implementasi
+`d2bba9d`. Matriks CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/48/checks).
+
+`scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14.
+196 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy,
+dan doctor offline lulus. Coverage config 99%, CLI 97%,
+data quality 99%, dan adapter MT5 98%.
+
+Fixture C++ menjalankan evaluator dan adapter kalender/sesi dengan API
+terminal yang disimulasikan. Tiga deklarasi array dinamis adapter
+ditranslasi ke vector C++ untuk fixture. Kasus mencakup sesi terpecah,
+ekor sesi hari sebelumnya, batas rollover, perubahan jadwal broker,
+spread pada ambang dan tick invalid. Tes kalender mencakup respons
+parsial, timeout, metadata hilang, event tanpa jam pasti, hasil kosong
+terverifikasi, cache basi, pergantian akun, diskoneksi, dan lompatan jam.
+Fixture replay yang sama dengan Tester diuji pada batas window news,
+waktu jadwal diketahui dan batas cakupan. Regresi memeriksa prioritas
+reason code dan integrasi pembatalan setelah reservasi sebelum submit.
+
+MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester dan broker
+demo **NOT RUN** karena terminal tidak tersedia. Validasi kalender MT5,
+jadwal sesi aktual dan transisi DST broker masih memerlukan terminal.
+Lihat [prosedur replay](RISK_MANAGEMENT.md#replay-kalender-di-strategy-tester).
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

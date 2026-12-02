@@ -1,11 +1,12 @@
 # [AU-016] Session, spread, rollover dan calendar news guard
 
-- Status: OPEN
+- Status: DONE (fondasi terverifikasi offline, verifikasi native NOT RUN)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-008
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #16](https://github.com/akbar875/TradingGold/issues/16)
+- PR/commit: [PR #48](https://github.com/akbar875/TradingGold/pull/48),
+  implementasi `d2bba9d`.
 
 ## Latar belakang
 
@@ -13,34 +14,40 @@ Sistem tidak membuka posisi pada kondisi pasar tidak aman.
 
 ## Scope dan deliverable
 
-Session conversion DST-safe, spread/ATR guard, MT5 high-impact USD events, fallback news unknown.
-
-File/modul terkait: mt5/Include/Aurum/, config/default.yaml, tests/test_risk.py. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+EA memakai sesi aktif dan rollover yang dapat dikonfigurasi dalam waktu server,
+jadwal trading simbol broker, spread tick terhadap ATR historis, dan kalender
+MT5 untuk USD high-impact. Guard mengikuti waktu broker pada perubahan DST,
+termasuk sesi lintas tengah malam. Kalender terverifikasi dapat meloloskan
+gate. Kalender yang gagal diverifikasi memblokir saat filter diwajibkan.
+Replay sintetis tersedia secara opt-in di Strategy Tester. Lihat
+[kontrak dan cara replay](../RISK_MANAGEMENT.md#guard-pasar-au-016).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi dependensi AU-008 dan kontrak jam, spread, dan kalender.
+- [x] Implementasikan scope dengan reason code dan fail-closed path.
+- [x] Tambahkan kasus positif, negatif, dan regresi.
+- [x] Perbarui dokumentasi, konfigurasi dan bukti tes.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
-- [ ] News unavailable with required gate => WAIT; tester fixture used and documented.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] News unavailable saat wajib menghasilkan WAIT. Fixture Strategy Tester
+  dipakai dalam tes offline dan prosedur replay didokumentasikan.
+- [x] Input invalid memblokir entry. Kandidat teknikal diagnostik tetap
+  tunduk pada reason code. Guard akhir dievaluasi sesudah reservasi.
+- [x] Suite offline **PASS**. MetaEditor, Tester dan broker demo **NOT RUN**
+  karena compiler dan terminal tidak tersedia. Lihat
+  [laporan tes](../TEST_REPORT.md#au-016--guard-pasar-dan-kalender-2-desember-2026).
+- [x] Dokumentasi menyebut perilaku aktual dan keterbatasan.
 
 ## Skenario tes
 
-Min lot over budget, margin gagal, leverage mismatch, news unknown, restart dan SL monotonic.
-
-Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
-Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.
-Kasus tambahan harus mengikuti scope dan AC spesifik di atas; tes umum saja tidak
-cukup untuk menutup issue.
+Fixture offline mencakup sesi terpecah dan lintas tengah malam, perubahan
+jadwal dan lompatan jam server, batas rollover/spread, tick invalid, kalender
+parsial, timeout, metadata hilang, cache kedaluwarsa, batas window news dan
+jangkauan replay. Regresi memastikan pemeriksaan akhir berada setelah reservasi
+dan jalur pembatalan menyelesaikan jurnal sebelum submit.
 
 ## Definition of done
 

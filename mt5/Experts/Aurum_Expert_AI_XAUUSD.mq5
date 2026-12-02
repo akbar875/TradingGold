@@ -7,6 +7,7 @@
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
 #include <Aurum/PositionManagement.mqh>
+#include <Aurum/MarketSafetyTerminal.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -14,6 +15,14 @@ input bool InpDemoOnly = true;
 input bool InpRequireLeverage2000 = true;
 input bool InpRequireAI = false;
 input bool InpRequireNewsFilter = true;
+input int InpActiveSessionStartMinute = 0;
+input int InpActiveSessionEndMinute = 1440;
+input int InpRolloverMinute = 0;
+input int InpRolloverMinutesBefore = 15;
+input int InpRolloverMinutesAfter = 15;
+input int InpNewsMinutesBefore = 30;
+input int InpNewsMinutesAfter = 15;
+input bool InpTesterNewsFixture = false;
 input bool InpEmergencyKillSwitch = false;
 input double InpRiskPercentPerTrade = 0.25;
 input double InpMaxLot = 0.05;
@@ -67,6 +76,9 @@ AurumSizingSettings SizingSettings;
 AurumRiskSettings RiskSettings;
 AurumPositionSettings PositionSettings;
 AurumAccountRisk AccountRisk;
+AurumMarketSettings MarketSettings;
+AurumTerminalCalendar TerminalCalendar;
+bool ProvisionReady;
 string SetupClaimPath;
 datetime LastSetupClaim;
 datetime LastExecutionCheck;
@@ -81,6 +93,18 @@ int OnInit()
       (InpProvisionDemoExecutionState && !InpSignalOnly))
      {
       Print("EXECUTION_SETTINGS_INVALID: pilih signal-only atau demo-auto.");
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   MarketSettings.session_start=InpActiveSessionStartMinute;
+   MarketSettings.session_end=InpActiveSessionEndMinute;
+   MarketSettings.rollover_minute=InpRolloverMinute;
+   MarketSettings.rollover_before=InpRolloverMinutesBefore;
+   MarketSettings.rollover_after=InpRolloverMinutesAfter;
+   MarketSettings.news_before=InpNewsMinutesBefore;
+   MarketSettings.news_after=InpNewsMinutesAfter;
+   if(!AurumValidMarketSettings(MarketSettings) || (InpTesterNewsFixture && !MQLInfoInteger(MQL_TESTER)))
+     {
+      Print("MARKET_SAFETY_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
      }
    SizingSettings.risk_percent=InpRiskPercentPerTrade;
@@ -173,7 +197,10 @@ int OnInit()
    LastSetupClaim=0;
    LastExecutionCheck=0;
    ExecutionStatus="";
-   if((InpEnableAutoTrade || InpProvisionDemoExecutionState) && !EventSetTimer(1))
+   ProvisionReady=false;
+   TerminalCalendar.Invalidate();
+   if((InpEnableAutoTrade || InpProvisionDemoExecutionState ||
+       (InpRequireNewsFilter && !MQLInfoInteger(MQL_TESTER))) && !EventSetTimer(1))
      {
       Print("EXECUTION_TIMER_UNAVAILABLE");
       return INIT_FAILED;
@@ -183,7 +210,7 @@ int OnInit()
   }
 
 AurumIndicatorStatus ReadSetup(const AurumIndicatorSnapshot &snapshot,const AurumRegimeResult &regime,
-                               AurumSetupHistory &history,MqlTick &quote,AurumSetupResult &result)
+                               AurumSetupHistory &history,const MqlTick &quote,AurumSetupResult &result)
   {
    ZeroMemory(result);
    result.reason=SETUP_REGIME_BLOCKED;
@@ -196,7 +223,7 @@ AurumIndicatorStatus ReadSetup(const AurumIndicatorSnapshot &snapshot,const Auru
 
    long chart_mode;
    if(!SymbolInfoInteger(_Symbol,SYMBOL_CHART_MODE,chart_mode) || chart_mode!=SYMBOL_CHART_MODE_BID ||
-      !SymbolInfoTick(_Symbol,quote))
+      quote.time_msc<=0)
      {
       result.reason=SETUP_QUOTE_INVALID;
       return INDICATORS_READY;
@@ -204,6 +231,34 @@ AurumIndicatorStatus ReadSetup(const AurumIndicatorSnapshot &snapshot,const Auru
 
    AurumEvaluateSetup(snapshot,regime,history,SetupSettings,quote,result);
    return INDICATORS_READY;
+  }
+
+datetime ReadEntryMarketSafety(const string scope,const bool snapshot_ready,const AurumIndicatorSnapshot &snapshot,
+                               const MqlTick &quote,AurumMarketSafety &market)
+  {
+   const bool tester=(bool)MQLInfoInteger(MQL_TESTER);
+   const datetime now=tester ? TimeCurrent() : TimeTradeServer();
+   market.spread_reason="";
+   if(snapshot_ready)
+     {
+      const datetime quote_time=quote.time_msc>0 && quote.time_msc/1000==quote.time ? quote.time : 0;
+      market.spread_reason=AurumEntrySpreadReason(quote.bid,quote.ask,snapshot.prior_atr_mean,
+                                                 RegimeSettings.max_spread_atr_ratio,quote_time,now,
+                                                 PlanSettings.max_quote_age_seconds);
+     }
+   MqlDateTime time;
+   market.session_reason="SESSION_UNKNOWN";
+   if(now>0 && TimeToStruct(now,time))
+     {
+      const int second=time.hour*3600+time.min*60+time.sec;
+      market.session_reason=AurumEntrySessionReason(MarketSettings,second);
+      if(market.session_reason=="")
+         market.session_reason=AurumBrokerSessionReason(_Symbol,time.day_of_week,second);
+     }
+   market.news=InpRequireNewsFilter ?
+               (tester ? AurumReplayTesterNews(InpTesterNewsFixture,now,MarketSettings) :
+                         TerminalCalendar.Read(scope,now,MarketSettings)) : AURUM_NEWS_UNKNOWN;
+   return now;
   }
 
 string SignalReasons(const AurumSignalResult &result)
@@ -332,14 +387,15 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    AurumSetupHistory history;
    AurumSetupResult setup;
    MqlTick quote;
-   ZeroMemory(quote);
+   if(!SymbolInfoTick(_Symbol,quote))
+      ZeroMemory(quote);
    const AurumIndicatorStatus setup_status=ReadSetup(snapshot,regime,history,quote,setup);
-   if(quote.time_msc>0 && AurumPositiveNumber(snapshot.prior_atr_mean) &&
-      (quote.ask-quote.bid)/snapshot.prior_atr_mean>=RegimeSettings.max_spread_atr_ratio)
-      return "REGIME_SPREAD_TOO_WIDE";
+   AurumMarketSafety market;
+   ReadEntryMarketSafety(scope,true,snapshot,quote,market);
    AurumSignalResult signal;
    AurumEvaluateSignal(indicator_status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
-                       InpRequireNewsFilter,InpRequireAI,signal,true);
+                        InpRequireNewsFilter,InpRequireAI,signal,true,
+                        market.news,market.session_reason,market.spread_reason);
    if(signal.reason_count!=0)
       return signal.reasons[0];
    if(signal.signal_id!=AurumExecutionSignalId(candidate.signal))
@@ -389,8 +445,14 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
    if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
       final_block="EXECUTION_BUDGET_CHANGED";
-   if(final_block=="" && !ExecutionContextMatches(account,scope,snapshot,quote,plan))
-      final_block="EXECUTION_CONTEXT_CHANGED";
+   if(final_block=="")
+     {
+      const datetime market_time=ReadEntryMarketSafety(scope,true,snapshot,quote,market);
+      final_block=AurumMarketEntryBlock(market,InpRequireNewsFilter);
+      if(final_block=="" && (!ExecutionContextMatches(account,scope,snapshot,quote,plan) ||
+                            TimeTradeServer()!=market_time))
+         final_block="EXECUTION_CONTEXT_CHANGED";
+     }
    if(final_block!="")
      {
       candidate.phase=EXEC_SETTLED;
@@ -632,6 +694,7 @@ void OnTick()
    AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,account_risk);
    if(InpEmergencyKillSwitch || (!MQLInfoInteger(MQL_TESTER) && !TerminalInfoInteger(TERMINAL_CONNECTED)))
      {
+      TerminalCalendar.Invalidate();
       Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
       return;
      }
@@ -645,6 +708,8 @@ void OnTick()
    AurumSetupResult setup;
    AurumSetupHistory history;
    MqlTick quote;
+   if(!SymbolInfoTick(_Symbol,quote))
+      ZeroMemory(quote);
    ZeroMemory(setup);
    AurumIndicatorStatus setup_status=status;
    if(status==INDICATORS_READY)
@@ -657,8 +722,11 @@ void OnTick()
       Comment(header,"WAIT | SIGNAL_ACCOUNT_CHANGED");
       return;
      }
+   AurumMarketSafety market;
+   ReadEntryMarketSafety(scope,status==INDICATORS_READY,snapshot,quote,market);
    AurumEvaluateSignal(status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
-                       InpRequireNewsFilter,InpRequireAI,signal,InpEnableAutoTrade);
+                        InpRequireNewsFilter,InpRequireAI,signal,InpEnableAutoTrade,
+                        market.news,market.session_reason,market.spread_reason);
    if(status!=INDICATORS_READY)
      {
       CheckDemoTick(scope,signal,false);
@@ -752,16 +820,24 @@ void OnTradeTransaction(const MqlTradeTransaction &transaction,const MqlTradeReq
 
 void OnTimer()
   {
+   const bool refresh_calendar=InpRequireNewsFilter && !MQLInfoInteger(MQL_TESTER);
+   if(refresh_calendar && !InpEmergencyKillSwitch)
+     {
+      const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+      TerminalCalendar.Refresh(scope,TimeTradeServer(),MarketSettings);
+     }
    AurumSignalResult empty;
    ZeroMemory(empty);
-   if(InpProvisionDemoExecutionState && InpSignalOnly && !InpEnableAutoTrade)
+   if(InpProvisionDemoExecutionState && !ProvisionReady && InpSignalOnly && !InpEnableAutoTrade)
      {
       ExecutionStatus=RunDemoExecution("",empty,false,true);
       RecordExecutionAlert(ExecutionStatus);
       if(ExecutionStatus=="EXECUTION_STATE_READY")
         {
          Print("DEMO_EXECUTION | EXECUTION_STATE_READY");
-         EventKillTimer();
+         ProvisionReady=true;
+         if(!refresh_calendar)
+            EventKillTimer();
         }
       return;
      }

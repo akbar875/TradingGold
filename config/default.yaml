@@ -9,6 +9,14 @@ live_trading_confirmation: ""
 require_leverage_2000: true
 require_ai: false
 require_news_filter: true
+# Referensi input EA. Sesi dan rollover dinyatakan dalam menit waktu server broker.
+active_session_start_minute: 0
+active_session_end_minute: 1440
+rollover_minute: 0
+rollover_minutes_before: 15
+rollover_minutes_after: 15
+news_minutes_before: 30
+news_minutes_after: 15
 emergency_kill_switch: false
 risk_percent_per_trade: 0.25
 max_lot: 0.05
