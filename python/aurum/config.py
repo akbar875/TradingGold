@@ -74,6 +74,7 @@ class Settings:
     min_planned_rr: float = 2.0
     partial_tp: bool = False
     label_horizon_bars: int = 8
+    label_barrier_atr: float = 1.5
     random_seed: int = 42
     signal_ttl_seconds: int = 120
     history_max_bar_move_percent: float = 10.0

@@ -38,6 +38,8 @@ sintetis melalui evaluator yang sama.
 Dashboard menampilkan empty states.
 Modul fitur Python menerima histori M15/H1/H4 berprovenance dan membentuk
 baris fitur historis berversi pada setiap penutupan M15.
+Labeler offline memakai snapshot histori yang sama dan mengembalikan target
+training serta timestamp horizon di luar vektor fitur.
 
 ## Kontrak dan peta pengembangan
 
@@ -48,7 +50,7 @@ baris fitur historis berversi pada setiap penutupan M15.
 | mt5_client.py | Diagnostik broker/akun/simbol dengan masking dan pembacaan closed bars M15/H1/H4 | AU-005, terverifikasi offline |
 | data_quality.py | Validasi OHLCV/spread, overlap, outlier, gap sesi UTC, snapshot closed-bar kausal | AU-006, fondasi |
 | features.py | 27 fitur dari M15/H1/H4 tertutup, schema berversi, reason code | AU-017, terverifikasi offline |
-| labels.py | Label horizon | Direncanakan AU-018 |
+| labels.py | Triple-barrier M15, mask horizon/data invalid, metadata untuk purge | AU-018 |
 | walk_forward.py, train.py | Purge/embargo, RF deterministik, laporan OOS | Direncanakan AU-019 |
 | model_registry.py, predict.py | Metadata/schema/expiry/quality gate, inference | Direncanakan AU-020 |
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |

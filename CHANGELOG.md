@@ -27,6 +27,8 @@
   kalender USD high-impact fail-closed, dan replay news sintetis di Tester.
 - AU-017: builder Python dengan 27 fitur historis berversi, alignment M15/H1/H4
   berdasarkan waktu tutup, spread berbasis point broker, dan reason code per baris.
+- AU-018: label training triple-barrier M15 dengan horizon dan jarak ATR yang
+  dapat dikonfigurasi, `WAIT` untuk dual-touch, dan timestamp horizon untuk purge.
 
 ## 0.3.0.dev0 — 22 November 2026
 
