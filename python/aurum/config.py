@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from aurum.contracts import FEATURE_SCHEMA_VERSION
 from aurum.data_quality import HistoryPolicy
 
 _MARKET_MINUTE_LIMITS = {
@@ -77,6 +78,7 @@ class Settings:
     signal_ttl_seconds: int = 120
     history_max_bar_move_percent: float = 10.0
     history_session_closures_utc: tuple[tuple[int, int], ...] = ()
+    feature_schema_version: str = FEATURE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
         defaults = {f.name: f.default for f in fields(self)}
@@ -99,6 +101,8 @@ class Settings:
                 raise ValueError(f"CONFIG_INVALID: {name}")
         if self.schema_version != "1.0" or self.timeframe != "M15":
             raise ValueError("CONFIG_SCHEMA_OR_TIMEFRAME_UNSUPPORTED")
+        if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
+            raise ValueError("CONFIG_FEATURE_SCHEMA_UNSUPPORTED")
         if not self.symbol or any(
             c.isspace() or not c.isprintable() or c in "/\\," for c in self.symbol
         ):

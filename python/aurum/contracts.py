@@ -3,7 +3,13 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from aurum.data_quality import HistoryPolicy
+
+
+FEATURE_SCHEMA_VERSION = "1.0"
 
 
 class Action(StrEnum):
@@ -31,8 +37,46 @@ class Decision:
     reason_code: str = "ENGINE_NOT_IMPLEMENTED"
 
 
+@dataclass(frozen=True)
+class HistorySeries:
+    """Bars and their provenance, using the units returned by fetch_history."""
+
+    provider: str
+    server: str
+    symbol: str
+    timeframe: str
+    point: float
+    bars: Sequence[Bar]
+
+
+@dataclass(frozen=True)
+class FeatureRow:
+    bar_open_utc: int
+    decision_utc: int
+    reason_code: str
+    source_close_times_utc: Mapping[str, int]
+    values: Mapping[str, float] | None = None
+
+
+@dataclass(frozen=True)
+class FeatureBatch:
+    schema_version: str
+    columns: tuple[str, ...]
+    provider: str
+    server: str
+    symbol: str
+    point: float
+    rows: tuple[FeatureRow, ...]
+
+
 class FeatureBuilder(Protocol):
-    def build(self, closed_bars: Sequence[Bar]) -> Sequence[Mapping[str, float]]: ...
+    def build(
+        self,
+        history: Mapping[str, HistorySeries],
+        *,
+        as_of_utc: int,
+        policy: "HistoryPolicy" = ...,
+    ) -> FeatureBatch: ...
 
 
 class Predictor(Protocol):

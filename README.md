@@ -94,6 +94,10 @@ live. Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.m
 
 ## Pekerjaan berikutnya
 
+Builder fitur historis Python memakai candle M15/H1/H4 tertutup dan
+menyertakan versi schema serta reason code per baris. Lihat
+[kontrak AU-017](docs/ML_METHODOLOGY.md#kontrak-fitur-au-017).
+
 33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah produk akhir
 `train`, `evaluate`, `predict`, `run`, `backtest`, `export-signals`
 sudah mempunyai antarmuka CLI, tetapi mengembalikan `NOT_IMPLEMENTED` dan exit 2.
