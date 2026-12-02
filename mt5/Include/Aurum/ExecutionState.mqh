@@ -116,7 +116,8 @@ bool AurumExecutionTransition(const AurumExecutionRecord &previous,const AurumEx
 
 // The caller holds the account-wide exclusive handle for the entire read/check/send sequence.
 bool AurumReadExecutions(const int handle,const long header,const AurumExecutionRecord &candidate,
-                         AurumExecutionRecord &latest,AurumExecutionRecord &symbol_fill,bool &already_seen)
+                         AurumExecutionRecord &latest,AurumExecutionRecord &symbol_fill,bool &already_seen,
+                         const ulong entry_order=0)
   {
    ZeroMemory(latest);
    ZeroMemory(symbol_fill);
@@ -124,7 +125,7 @@ bool AurumReadExecutions(const int handle,const long header,const AurumExecution
    ResetLastError();
    const ulong size=FileSize(handle);
    const ulong bytes=sizeof(AurumExecutionRecord);
-   if(GetLastError()!=0 || size<sizeof(long) || (size-sizeof(long))%bytes!=0 ||
+   if(GetLastError()!=0 || size<sizeof(long) || (size-sizeof(long))%bytes!=0 || !FileSeek(handle,0,SEEK_SET) ||
       FileReadLong(handle)!=header || GetLastError()!=0)
       return false;
    for(ulong offset=sizeof(long);offset<size;offset+=bytes)
@@ -136,7 +137,8 @@ bool AurumReadExecutions(const int handle,const long header,const AurumExecution
       if(candidate.signal!=0 && (candidate.signal==record.signal ||
          (candidate.symbol==record.symbol && candidate.bar<=record.bar)))
          already_seen=true;
-      if(candidate.symbol==record.symbol && record.phase==EXEC_SETTLED && record.deal!=0)
+      if(candidate.symbol==record.symbol && record.phase==EXEC_SETTLED && record.deal!=0 &&
+         (entry_order==0 || record.order==entry_order))
          symbol_fill=record;
       latest=record;
      }

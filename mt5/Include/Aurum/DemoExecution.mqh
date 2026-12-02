@@ -5,6 +5,7 @@
 #include <Aurum/ExecutionState.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/Signals.mqh>
+#include <Aurum/PositionActions.mqh>
 
 bool AurumDemoAccount()
   {
@@ -104,11 +105,12 @@ int AurumOpenExecutionJournal(const int lock,const string path,const long header
   {
    ResetLastError();
    const ulong size=FileSize(lock);
-   if(GetLastError()!=0 || (size!=0 && size!=sizeof(long)))
+   if(GetLastError()!=0)
       return INVALID_HANDLE;
    if(size!=0)
      {
-      if(FileReadLong(lock)!=header || GetLastError()!=0 || !FileIsExist(path,FILE_COMMON))
+      AurumPositionActions actions;
+      if(!AurumReadPositionActions(lock,header,0,0,actions) || !FileIsExist(path,FILE_COMMON))
          return INVALID_HANDLE;
       return FileOpen(path,FILE_READ|FILE_WRITE|FILE_BIN|FILE_COMMON);
      }

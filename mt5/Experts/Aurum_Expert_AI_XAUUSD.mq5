@@ -6,7 +6,7 @@
 #include <Aurum/Signals.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
-#include <Aurum/DemoExecution.mqh>
+#include <Aurum/PositionManagement.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -26,6 +26,12 @@ input int InpLossCooldownMinutes = 60;
 input long InpRiskMagic = 260013;
 input int InpExecutionDeviationPoints = 0;
 input bool InpProvisionDemoExecutionState = false;
+input double InpBreakEvenAtR = 1.0;
+input double InpTrailingStartR = 1.5;
+input double InpTrailingAtrMultiplier = 2.0;
+input bool InpPartialTp = false;
+input double InpPartialTpAtR = 1.5;
+input double InpPartialTpFraction = 0.5;
 input int InpEmaM15Fast = 20;
 input int InpEmaM15Slow = 50;
 input int InpEmaH1Fast = 50;
@@ -59,6 +65,7 @@ AurumSetupSettings SetupSettings;
 AurumPlanSettings PlanSettings;
 AurumSizingSettings SizingSettings;
 AurumRiskSettings RiskSettings;
+AurumPositionSettings PositionSettings;
 AurumAccountRisk AccountRisk;
 string SetupClaimPath;
 datetime LastSetupClaim;
@@ -66,6 +73,7 @@ datetime LastExecutionCheck;
 string ExecutionStatus;
 string LastExecutionAlert;
 string LastSubmittedSignal;
+string PositionStatus;
 
 int OnInit()
   {
@@ -136,6 +144,19 @@ int OnInit()
    if(!AurumValidPlanSettings(PlanSettings))
      {
       Print("PLAN_SETTINGS_INVALID");
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   PositionSettings.break_even_r=InpBreakEvenAtR;
+   PositionSettings.trailing_r=InpTrailingStartR;
+   PositionSettings.trailing_atr=InpTrailingAtrMultiplier;
+   PositionSettings.partial_enabled=InpPartialTp;
+   PositionSettings.partial_r=InpPartialTpAtR;
+   PositionSettings.partial_fraction=InpPartialTpFraction;
+   PositionSettings.cost_price=InpPlanRoundTripCostPrice;
+   PositionSettings.quote_age=InpPlanMaxQuoteAgeSeconds;
+   if(!AurumValidPositionSettings(PositionSettings))
+     {
+      Print("POSITION_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
      }
    if(!AurumValidIndicatorPeriods(periods))
@@ -399,8 +420,69 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    return candidate.phase==EXEC_SETTLED ? "EXECUTION_REJECTED" : "EXECUTION_RECONCILE_PENDING";
   }
 
-string ProcessDemoJournal(const int journal,const long header,const string account,const string scope,
-                          AurumExecutionRecord &candidate)
+bool ManageChartPositions(const int lock,const int journal,const long header,const string account,
+                          const bool allow_send)
+  {
+   string status="";
+   bool safe=true;
+   AurumPositionTrail trail;
+   ZeroMemory(trail);
+   if(allow_send)
+      Indicators.ReadPositionTrail(trail.atr,trail.close,trail.low,trail.high,trail.bar_close);
+   const int count=PositionsTotal();
+   for(int index=0;index<count;++index)
+     {
+      ResetLastError();
+      const ulong ticket=PositionGetTicket(index);
+      const string symbol=PositionGetString(POSITION_SYMBOL);
+      const long magic=PositionGetInteger(POSITION_MAGIC);
+      if(ticket==0 || GetLastError()!=0 || symbol=="")
+        {
+         safe=false;
+         status="POSITION_OWNERSHIP_UNKNOWN";
+         break;
+        }
+      if(magic!=InpRiskMagic)
+         continue;
+      if(symbol!=_Symbol)
+        {
+         // Another chart owns this symbol. A pending action there still blocks entry here.
+         const long identifier=PositionGetInteger(POSITION_IDENTIFIER);
+         AurumPositionActions other;
+         if(GetLastError()!=0 || identifier<=0 ||
+            !AurumReadPositionActions(lock,header,(ulong)identifier,0,other) ||
+            other.stop.action==POSITION_STOP_PENDING || other.partial.action==POSITION_PARTIAL_PENDING)
+           {
+            status="POSITION_OTHER_SYMBOL_UNRECONCILED";
+            safe=false;
+           }
+         continue;
+        }
+      bool entry_safe;
+      const string current=AurumManagePosition(lock,journal,header,account,_Symbol,InpRiskMagic,
+                                               InpExecutionDeviationPoints,PositionSettings,trail,
+                                               ticket,allow_send,entry_safe);
+      if(!entry_safe || (safe && current!=""))
+         status=current;
+      safe=safe && entry_safe;
+     }
+   if(PositionsTotal()!=count || AurumExecutionAccount()!=account)
+     {
+      status="POSITION_CONTEXT_CHANGED";
+      safe=false;
+     }
+   // The timer observes state but leaves the last actionable tick status visible.
+   if(status!="" || allow_send)
+     {
+      if(status!="" && status!=PositionStatus)
+         Print("POSITION_MANAGEMENT | ",status," | symbol=",_Symbol);
+      PositionStatus=status;
+     }
+   return safe;
+  }
+
+string ProcessDemoJournal(const int lock,const int journal,const long header,const string account,const string scope,
+                          AurumExecutionRecord &candidate,const bool manage)
   {
    AurumExecutionRecord previous;
    AurumExecutionRecord symbol_fill;
@@ -442,6 +524,8 @@ string ProcessDemoJournal(const int journal,const long header,const string accou
       // A fresh attempt, if any, will refresh all broker state on the next tick.
       return previous.deal==0 ? "EXECUTION_NO_FILL_CONFIRMED" : "EXECUTION_FILL_RECONCILED";
      }
+   if(!ManageChartPositions(lock,journal,header,account,manage))
+      return PositionStatus;
    const string exposure=AurumExecutionExposure(_Symbol,InpRiskMagic,false);
    if(exposure!="")
       return exposure;
@@ -466,7 +550,7 @@ string ProcessDemoJournal(const int journal,const long header,const string accou
   }
 
 string RunDemoExecution(const string scope,const AurumSignalResult &signal,const bool eligible,
-                        const bool provision=false)
+                        const bool provision=false,const bool manage=false)
   {
    if(!AurumDemoAccount())
       return "EXECUTION_DEMO_REQUIRED";
@@ -480,11 +564,11 @@ string RunDemoExecution(const string scope,const AurumSignalResult &signal,const
       return FileIsExist(journal_path,FILE_COMMON) ? "EXECUTION_STATE_UNAVAILABLE" : "EXECUTION_STATE_MISSING";
    AurumExecutionRecord candidate;
    ZeroMemory(candidate);
+   candidate.symbol=AurumSignalHash(_Symbol);
    if(eligible)
      {
       candidate.signal=AurumSignalKey(scope,PERIOD_M15,signal.candidate.bar_time,
                                       signal.candidate.kind,signal.candidate.action);
-      candidate.symbol=AurumSignalHash(_Symbol);
       candidate.bar=signal.candidate.bar_time;
       candidate.magic=InpRiskMagic;
       candidate.side=signal.candidate.action==SETUP_BUY ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
@@ -508,7 +592,7 @@ string RunDemoExecution(const string scope,const AurumSignalResult &signal,const
             status="EXECUTION_STATE_READY";
         }
       else
-         status=ProcessDemoJournal(journal,header,account,scope,candidate);
+         status=ProcessDemoJournal(lock,journal,header,account,scope,candidate,manage);
       FileClose(journal);
      }
    FileClose(lock);
@@ -520,10 +604,23 @@ void RecordExecutionAlert(const string status)
    const bool critical=status=="EXECUTION_PROTECTION_MISSING" || status=="EXECUTION_STATE_UNAVAILABLE" ||
                        status=="EXECUTION_STATE_MISSING" ||
                        status=="EXECUTION_OWNERSHIP_UNKNOWN" || status=="EXECUTION_RETRY_BROKER_EVIDENCE" ||
-                       status=="EXECUTION_MAGIC_CHANGED";
+                        status=="EXECUTION_MAGIC_CHANGED" || status=="POSITION_STATE_UNAVAILABLE" ||
+                        status=="POSITION_OWNERSHIP_UNKNOWN" || status=="POSITION_BASIS_UNAVAILABLE";
    if(critical && status!=LastExecutionAlert)
       Print("CRITICAL | ",status," | symbol=",_Symbol);
    LastExecutionAlert=critical ? status : "";
+  }
+
+void CheckDemoTick(const string scope,const AurumSignalResult &signal,const bool eligible)
+  {
+   if(InpSignalOnly || !InpEnableAutoTrade || !InpDemoOnly || InpEmergencyKillSwitch)
+      return;
+   const datetime now=TimeTradeServer();
+   if(now==LastExecutionCheck)
+      return;
+   LastExecutionCheck=now;
+   ExecutionStatus=RunDemoExecution(scope,signal,eligible,false,true);
+   RecordExecutionAlert(ExecutionStatus);
   }
 
 void OnTick()
@@ -564,8 +661,9 @@ void OnTick()
                        InpRequireNewsFilter,InpRequireAI,signal,InpEnableAutoTrade);
    if(status!=INDICATORS_READY)
      {
+      CheckDemoTick(scope,signal,false);
       AurumAddAccountRiskBlocks(account_risk,signal);
-      Comment(header,SignalReasons(signal),regime_line);
+      Comment(header,SignalReasons(signal),regime_line,PositionStatus=="" ? "" : "\n"+PositionStatus);
       return;
      }
    AurumTradePlan plan;
@@ -579,6 +677,7 @@ void OnTick()
       iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
       (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
      {
+      CheckDemoTick(scope,signal,false);
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       return;
      }
@@ -590,13 +689,7 @@ void OnTick()
    if(InpEnableAutoTrade)
      {
       const bool eligible=signal.reason_count==0 && plan_status==PLAN_VALID && sizing_status==SIZING_VALID;
-      const datetime now=TimeTradeServer();
-      if(now!=LastExecutionCheck)
-        {
-         LastExecutionCheck=now;
-         ExecutionStatus=RunDemoExecution(scope,signal,eligible);
-         RecordExecutionAlert(ExecutionStatus);
-        }
+      CheckDemoTick(scope,signal,eligible);
       if(ExecutionStatus!="")
          AurumAddSignalReason(signal,ExecutionStatus);
       if(signal.reason_count==0)
@@ -617,7 +710,7 @@ void OnTick()
      }
    Comment(header,SignalReasons(signal),regime_line,candidate=="" ? "" : "\n"+candidate,
            plan_text=="" ? "" : "\n"+plan_text,
-           size_text=="" ? "" : "\n"+size_text,
+           size_text=="" ? "" : "\n"+size_text,PositionStatus=="" ? "" : "\n"+PositionStatus,
            "\nBar open (waktu server) M15 ",TimeToString(snapshot.m15_open,TIME_DATE|TIME_MINUTES),
            " | H1 ",TimeToString(snapshot.h1_open,TIME_DATE|TIME_MINUTES),
            " | H4 ",TimeToString(snapshot.h4_open,TIME_DATE|TIME_MINUTES),

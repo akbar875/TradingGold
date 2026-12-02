@@ -20,6 +20,7 @@ max_margin_use_percent: 15.0
 max_consecutive_losses: 3
 loss_cooldown_minutes: 60
 risk_magic: 260013
+# Ambang posisi adalah referensi bersama. Opsi mutasi posisi hanya ada di EA demo.
 break_even_at_r: 1.0
 trailing_start_r: 1.5
 # Default referensi bersama. EA membaca input/preset MT5 secara terpisah.

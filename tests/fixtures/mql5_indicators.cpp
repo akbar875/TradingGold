@@ -230,6 +230,7 @@ string StringFormat(const string &format, uint value) {
 }
 
 string StringFormat(const string &format, ulong value) {
+    if (format == "AP1-%I64u") return "AP1-" + std::to_string(value);
     assert(format == "%016I64X");
     char encoded[17];
     std::snprintf(encoded, sizeof(encoded), "%016llX", static_cast<unsigned long long>(value));
@@ -1225,6 +1226,23 @@ void CheckPositionSizing() {
     ExpectSignalReasons(signal, {"NEWS_UNKNOWN", "AI_UNAVAILABLE", "LEVERAGE_MISMATCH"});
 }
 
+void CheckPositionTrailInputs() {
+    fixture = {};
+    AurumIndicators indicators;
+    assert(indicators.Create("XAUUSDm", defaults));
+    fixture.h4_synchronized = false;
+    double atr = 0, close = 0, low = 0, high = 0;
+    datetime cutoff = 0;
+    auto read = [&] { return indicators.ReadPositionTrail(atr, close, low, high, cutoff); };
+    assert(read() && atr == 3.25 && close == 2021 && low == 2018 && high == 2022 && cutoff == 38700);
+    assert(fixture.copies.size() == 1 && std::get<2>(fixture.copies[0]) == 1);
+    fixture.rates_gap = true;
+    assert(!read() && atr == 0 && cutoff == 0);
+    fixture.rates_gap = false;
+    fixture.move_m15_during_rates = true;
+    assert(!read());
+}
+
 int main() {
     CheckSnapshot();
     CheckFailuresAndRetry();
@@ -1238,5 +1256,6 @@ int main() {
     CheckSignalIdentity();
     CheckTradePlan();
     CheckPositionSizing();
+    CheckPositionTrailInputs();
     return 0;
 }

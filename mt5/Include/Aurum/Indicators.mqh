@@ -252,6 +252,36 @@ public:
         }
      }
 
+   bool ReadPositionTrail(double &atr,double &close,double &low,double &high,datetime &bar_close)
+     {
+      atr=0;
+      close=0;
+      low=0;
+      high=0;
+      bar_close=0;
+      const int seconds=PeriodSeconds(PERIOD_M15);
+      const datetime current=iTime(m_symbol,PERIOD_M15,0);
+      const int count=Bars(m_symbol,PERIOD_M15);
+      AurumIndicatorStatus status=INDICATORS_READY;
+      MqlRates bars[3];
+      double value=0;
+      if(current<=0 || seconds<=0 || !SeriesInfoInteger(m_symbol,PERIOD_M15,SERIES_SYNCHRONIZED) ||
+         !ReadValue(HANDLE_ATR,0,1,count,(long)m_periods.atr+1,value,status) ||
+         !AurumPositiveNumber(value) || CopyRates(m_symbol,PERIOD_M15,1,3,bars)!=3)
+         return false;
+      for(int index=0;index<3;++index)
+         if(bars[index].time!=current-(3-index)*seconds || !AurumValidOhlc(bars[index]))
+            return false;
+      if(!SameSeriesBar(PERIOD_M15,1,bars[2].time,count) || iTime(m_symbol,PERIOD_M15,0)!=current)
+         return false;
+      atr=value;
+      close=bars[2].close;
+      low=MathMin(bars[0].low,MathMin(bars[1].low,bars[2].low));
+      high=MathMax(bars[0].high,MathMax(bars[1].high,bars[2].high));
+      bar_close=current;
+      return true;
+     }
+
    AurumIndicatorStatus ReadLatest(AurumIndicatorSnapshot &snapshot)
      {
       ZeroMemory(snapshot);

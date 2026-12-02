@@ -26,6 +26,10 @@ Jalur demo-auto EA memegang lock akun sambil memvalidasi tick eksekusi,
 menyimpan reservasi dan mengirim request. Callback mencatat hasil broker dan
 memicu pemeriksaan ulang pada tick, sementara timer juga memproses rekonsiliasi
 tanpa mengirim order. File Common Files menyimpan intent dan hasil per akun.
+Manajemen posisi demo memakai lock akun yang sama. Jurnal entry dan riwayat
+deal membuktikan asal posisi, fill dan SL awal. Tail file lock menyimpan
+intent modifikasi dan partial close sebelum request, lalu menyimpan
+penyelesaian berdasarkan bukti broker. Timer hanya merekonsiliasi.
 Dashboard menampilkan empty states.
 
 ## Kontrak dan peta pengembangan
@@ -42,7 +46,7 @@ Dashboard menampilkan empty states.
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun dan eksekusi demo opt-in | AU-007 sampai AU-014, verifikasi offline. Pengelolaan posisi, sesi/news dan integrasi AI mengikuti AU-015, AU-016 dan AU-022. |
+| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-015. Sesi/news dan integrasi AI mengikuti AU-016 dan AU-022. |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong
