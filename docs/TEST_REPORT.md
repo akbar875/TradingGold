@@ -318,6 +318,9 @@ tidak tersedia. Fixture tidak memverifikasi perilaku broker native.
 
 ## AU-015 — manajemen posisi demo, 2 Desember 2026
 
+[PR #47](https://github.com/akbar875/TradingGold/pull/47), implementasi
+`c2178e2`. Verifikasi CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/47/checks).
+
 `scripts/test_offline.ps1` **PASS** dengan Python 3.12.14 pada Windows.
 188 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy, dan doctor
 offline lulus. Coverage branch config 99%, CLI 97%, data quality 99%, dan

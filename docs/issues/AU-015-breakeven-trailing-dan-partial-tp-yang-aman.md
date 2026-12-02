@@ -1,11 +1,11 @@
 # [AU-015] Breakeven, trailing dan partial TP yang aman
 
-- Status: IMPLEMENTED (fondasi terverifikasi offline, verifikasi native NOT RUN)
+- Status: DONE (fondasi terverifikasi offline, verifikasi native NOT RUN)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-014
 - Publication: [GitHub #15](https://github.com/akbar875/TradingGold/issues/15)
-- PR/commit: branch `codex/au-015-position-management`.
+- PR/commit: [PR #47](https://github.com/akbar875/TradingGold/pull/47), implementasi `c2178e2`.
 
 ## Latar belakang
 
@@ -28,7 +28,7 @@ Fixture eksekusi dan indikator menjalankan kontrak modul MQL5 secara offline.
 - [x] Implementasikan stop monotonik dan partial TP guarded dengan reason code.
 - [x] Uji jalur positif, negatif, restart, timeout, dan regresi preset.
 - [x] Perbarui dokumentasi, preset, serta bukti di laporan tes.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit serta bukti verifikasi.
 
 ## Acceptance criteria
 
