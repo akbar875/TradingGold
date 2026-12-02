@@ -1,10 +1,12 @@
 # [AU-016] Session, spread, rollover dan calendar news guard
 
-- Status: OPEN
+- Status: DONE (fondasi terverifikasi offline, verifikasi native NOT RUN)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-008
 - Publication: [GitHub #16](https://github.com/akbar875/TradingGold/issues/16)
+- PR/commit: [PR #48](https://github.com/akbar875/TradingGold/pull/48),
+  implementasi `d2bba9d`.
 
 ## Latar belakang
 
@@ -26,7 +28,7 @@ Replay sintetis tersedia secara opt-in di Strategy Tester. Lihat
 - [x] Implementasikan scope dengan reason code dan fail-closed path.
 - [x] Tambahkan kasus positif, negatif, dan regresi.
 - [x] Perbarui dokumentasi, konfigurasi dan bukti tes.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 

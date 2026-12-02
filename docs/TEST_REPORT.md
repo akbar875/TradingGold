@@ -342,6 +342,9 @@ memverifikasi retcode, komentar order, dan fill pada broker native.
 
 ## AU-016 — guard pasar dan kalender, 2 Desember 2026
 
+[PR #48](https://github.com/akbar875/TradingGold/pull/48), implementasi
+`d2bba9d`. Matriks CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/48/checks).
+
 `scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14.
 196 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy,
 dan doctor offline lulus. Coverage config 99%, CLI 97%,
