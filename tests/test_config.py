@@ -32,6 +32,7 @@ def test_safe_defaults():
         {"news_minutes_after": True},
         {"signal_only": "false"},
         {"timeframe": "M5"},
+        {"feature_schema_version": "2.0"},
         {"risk_percent_per_trade": 101},
         {"symbol": "../XAUUSD"},
         {"min_planned_rr": 1.5},

@@ -1,4 +1,5 @@
 schema_version: "1.0"
+feature_schema_version: "1.0"
 symbol: XAUUSD
 timeframe: M15
 confirmation_timeframes: [H1, H4]

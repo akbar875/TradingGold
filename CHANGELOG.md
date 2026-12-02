@@ -25,6 +25,8 @@
   opt-in untuk demo hedging dengan rekonsiliasi persisten. Partial TP default OFF.
 - AU-016: sesi broker dan rollover yang dapat dikonfigurasi, guard spread/ATR,
   kalender USD high-impact fail-closed, dan replay news sintetis di Tester.
+- AU-017: builder Python dengan 27 fitur historis berversi, alignment M15/H1/H4
+  berdasarkan waktu tutup, spread berbasis point broker, dan reason code per baris.
 
 ## 0.3.0.dev0 — 22 November 2026
 
