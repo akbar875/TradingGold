@@ -50,11 +50,41 @@ bersamaan dengan perubahan kolom, formula, periode, seed, atau semantik.
 Indikator di atas adalah definisi fitur Python dengan seed tetap. Parity numerik
 terhadap buffer indikator MT5 belum diverifikasi.
 
-## Label, training, dan registry
+## Kontrak label AU-018
 
-Label triple barrier horizon awal 8 M15 memakai masa depan hanya pada training.
-Bar menyentuh dua
-barrier menghasilkan WAIT; ekor tanpa horizon penuh tetap unlabeled.
+`aurum.labels.build_training_labels(history, as_of_utc=..., settings=...)`
+menerima histori M15/H1/H4 yang sama dengan builder fitur. Gunakan `Settings`
+dari YAML untuk override. Schema label `1.0` memakai default
+`label_horizon_bars: 8` dan barrier simetris `label_barrier_atr: 1.5`.
+Barrier dikunci pada close M15 keputusan ± multiplier × ATR14 harga keputusan.
+ATR tersebut berasal dari `atr14_pct × close` pada fitur AU-017.
+
+Evaluasi berjalan dari candle M15 tertutup berikutnya hingga candle ke-N,
+inklusif. Sentuhan pertama ke atas memberi `BUY`, sentuhan pertama ke bawah
+memberi `SELL`. Sentuhan tepat pada barrier dihitung. Jika candle penentu
+menyentuh keduanya, hasil `WAIT` dengan `BARRIERS_AMBIGUOUS`. Aturan ini
+juga berlaku saat open melompati satu barrier lalu range mencapai sisi lain.
+Jika hanya satu sisi tercapai setelah gap harga, sisi itu dihitung sebagai
+sentuhan. Harga fill dan P/L berada di luar kontrak label. Tanpa sentuhan
+setelah horizon lengkap, hasil `WAIT` dengan `HORIZON_EXPIRED`.
+
+Horizon dihitung sebagai jumlah candle yang benar-benar tutup. Penutupan sesi
+yang tercakup dalam `HistoryPolicy` dapat dilewati. Gap histori tak terjelaskan,
+OHLCV invalid, outlier, atau overlap dalam jendela memblokir target, termasuk
+ketika ditemukan setelah sentuhan awal. Fitur yang gagal juga memblokir target.
+Jika jumlah candle tertutup belum cukup, `target=None` dengan
+`HORIZON_INCOMPLETE` berlaku sekalipun sudah terlihat sentuhan awal.
+
+Batch menyimpan versi label, parameter efektif, `FeatureBatch`, dan satu
+`LabelRow` per `FeatureRow` dengan identitas `bar_open_utc` dan `decision_utc`
+yang sama. `event_utc` adalah waktu tutup candle penentu atau waktu expiry
+untuk target valid. `horizon_end_utc` adalah waktu tutup aktual candle ke-N
+bila tersedia, termasuk pada baris dengan jendela invalid. Untuk AU-019,
+pertahankan batas ini saat memfilter target dan gunakan untuk purge kronologis.
+Target dan timestamp masa depan dikhususkan untuk data training.
+
+## Training dan registry
+
 RandomForest seed 42, chronological walk-forward dengan purge minimal horizon,
 embargo yang eksplisit dan holdout final terpisah dari tuning.
 

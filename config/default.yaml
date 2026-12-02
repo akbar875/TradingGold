@@ -37,6 +37,7 @@ max_stop_distance_atr: 3.0
 min_planned_rr: 2.0
 partial_tp: false
 label_horizon_bars: 8
+label_barrier_atr: 1.5
 random_seed: 42
 signal_ttl_seconds: 120
 history_max_bar_move_percent: 10.0

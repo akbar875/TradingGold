@@ -12,7 +12,7 @@ from aurum.data_quality import TIMEFRAME_SECONDS
 from aurum.mt5_client import diagnose, fetch_history
 
 PENDING = {
-    "train": "AU-017/AU-018/AU-019",
+    "train": "AU-019",
     "evaluate": "AU-019/AU-020",
     "predict": "AU-020/AU-021",
     "run": "AU-020/AU-021",

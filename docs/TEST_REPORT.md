@@ -385,6 +385,26 @@ denominator nol atau non-finite, urutan kolom, dan satuan indikator.
 Broker MT5, parity buffer indikator MT5, dan MetaEditor **NOT RUN**.
 Verifikasi ini menggunakan data sintetis dan hanya mengubah modul Python.
 
+## AU-018 — label triple-barrier, 2 Desember 2026
+
+[PR #50](https://github.com/akbar875/TradingGold/pull/50), implementasi
+`79e2677`. Lihat [matriks CI](https://github.com/akbar875/TradingGold/pull/50/checks).
+
+`scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14.
+238 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy, doctor
+offline, dan seluruh ambang coverage lulus. Coverage config 99%, CLI 97%,
+data quality 99%, dan adapter MT5 98%.
+
+Fixture sintetis menguji sentuhan inklusif BUY/SELL, prioritas sentuhan pertama,
+dual-touch, expiry, gap harga, horizon kustom, dan ekor tanpa horizon lengkap.
+Jendela dengan gap histori tak terjelaskan atau OHLC invalid tetap tanpa target
+meski ada sentuhan awal. Gap sesi terjadwal mempertahankan waktu akhir horizon
+aktual. Mutasi harga di masa depan dapat mengubah target dalam horizon tanpa
+mengubah fitur pada waktu keputusan. Mutasi setelah horizon mempertahankan keduanya.
+
+MetaEditor dan integrasi broker **NOT RUN**. Verifikasi ini memakai histori
+sintetis pada jalur label training Python offline.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
