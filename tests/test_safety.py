@@ -19,17 +19,21 @@ def test_python_has_no_order_or_position_mutation_calls():
                     assert name not in banned, str(path)
 
 
-def test_ea_only_submits_through_the_demo_adapter():
-    adapter = ROOT / "mt5/Include/Aurum/DemoExecution.mqh"
+def test_ea_only_submits_through_the_demo_adapters():
+    adapters = {
+        ROOT / "mt5/Include/Aurum/DemoExecution.mqh": ["CTrade", "PositionOpen"],
+        ROOT / "mt5/Include/Aurum/PositionManagement.mqh": ["OrderSend"],
+    }
     for path in (ROOT / "mt5").rglob("*"):
         if path.suffix in (".mq5", ".mqh"):
             text = path.read_text()
             assert not re.search(
-                r"\b(OrderSend|OrderSendAsync|PositionModify|PositionClose|OrderDelete)\b",
+                r"\b(OrderSendAsync|PositionModify|PositionClose|PositionClosePartial|"
+                r"PositionCloseBy|OrderDelete)\b",
                 text,
             ), path
-            calls = re.findall(r"\b(?:CTrade|PositionOpen|Buy|Sell)\b", text)
-            assert calls == (["CTrade", "PositionOpen"] if path == adapter else []), path
+            calls = re.findall(r"\b(?:CTrade|OrderSend|PositionOpen|Buy|Sell)\b", text)
+            assert calls == adapters.get(path, []), path
 
 
 def test_presets_keep_auto_disabled():
@@ -50,6 +54,7 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpRequireNewsFilter") == "true", path
         assert settings.get("InpExecutionDeviationPoints") == "0", path
         assert settings.get("InpProvisionDemoExecutionState") == "false", path
+        assert settings.get("InpPartialTp") == "false", path
 
 
 def test_shared_python_mql_defaults_match():
@@ -72,6 +77,9 @@ def test_shared_python_mql_defaults_match():
         "InpMaxLot": config.max_lot,
         "InpMaxMarginUseOfFreeMarginPercent": config.max_margin_use_percent,
         "InpPlanMinRR": config.min_planned_rr,
+        "InpBreakEvenAtR": config.break_even_at_r,
+        "InpTrailingStartR": config.trailing_start_r,
+        "InpPartialTp": config.partial_tp,
     }
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
     for name, value in mapping.items():

@@ -316,6 +316,27 @@ MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester, fill dan
 proteksi server-side pada broker demo **NOT RUN** karena compiler dan terminal
 tidak tersedia. Fixture tidak memverifikasi perilaku broker native.
 
+## AU-015 — manajemen posisi demo, 2 Desember 2026
+
+`scripts/test_offline.ps1` **PASS** dengan Python 3.12.14 pada Windows.
+188 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy, dan doctor
+offline lulus. Coverage branch config 99%, CLI 97%, data quality 99%, dan
+adapter MT5 98%.
+
+Fixture C++ menjalankan source produksi dengan API terminal yang disimulasikan.
+Kasus mencakup BUY dan SELL di ambang +1R/+1,5R, pembulatan tick, stop
+monotonik, TP tetap, freeze, ATR/swing shift 1, bar gap dan rollover
+saat baca, serta pengelolaan tanpa data H4. Fixture juga menguji jurnal
+AU-014 lama, tiket berubah, restart dengan timeout, konfirmasi fill terlambat,
+lock lintas chart, netting/reversal dan ownership asing, partial OFF, volume
+minimum dan FOK, satu partial saat retry/restart, state rusak, kegagalan
+write/flush, dan perubahan quote setelah pemeriksaan. Regresi Python menjaga
+mode read-only dan kedua preset signal-only.
+
+MetaEditor **NOT RUN** (`COMPILER_UNAVAILABLE`). Strategy Tester dan verifikasi
+broker demo **NOT RUN** karena terminal tidak tersedia. Simulasi belum
+memverifikasi retcode, komentar order, dan fill pada broker native.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

@@ -225,5 +225,6 @@ mengulang event Journal. Aksi mode signal-only selalu `WAIT`.
 
 AU-012 menghitung lot dan margin. Pada tick eksekusi demo, AU-014 menghitung
 ulang plan serta memperhitungkan harga merugikan sesuai deviation sebelum
-memeriksa target R:R dan jarak SL. Partial TP mengikuti AU-015.
+memeriksa target R:R dan jarak SL. Pengelolaan posisi setelah fill dijelaskan
+di [AU-015](RISK_MANAGEMENT.md#manajemen-posisi-au-015).
 Lihat [aturan jarak MetaQuotes](https://www.mql5.com/en/book/automation/symbols/symbols_spreads_levels).

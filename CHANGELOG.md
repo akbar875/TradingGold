@@ -21,6 +21,8 @@
 - AU-014: jalur entry demo opt-in di EA dengan SL/TP pada request, preflight
   broker, state persisten per akun, retry terbatas, dan rekonsiliasi order/deal.
   Kedua preset tetap signal-only.
+- AU-015: break-even, trailing ATR/swing dari bar tertutup, dan partial TP
+  opt-in untuk demo hedging dengan rekonsiliasi persisten. Partial TP default OFF.
 
 ## 0.3.0.dev0 — 22 November 2026
 

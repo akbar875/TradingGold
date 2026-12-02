@@ -2,7 +2,7 @@
 
 EA memakai signal-only pada kedua preset, termasuk Demo_Conservative.
 Eksekusi entry tersedia melalui pilihan eksplisit demo-auto, dengan kontrak
-di bawah. Pengelolaan posisi mengikuti AU-015.
+di bawah, termasuk kontrak pengelolaan posisi demo AU-015.
 
 Default target: risiko 0,25% ekuitas, lot cap 0,05, daily loss 2%, entry/hari 3,
 posisi/symbol 1, margin 15% free margin, loss beruntun 3. Break-even 1R,
@@ -149,3 +149,57 @@ memerlukan verifikasi native.
 
 [Referensi filling dan execution mode MT5](https://www.mql5.com/en/docs/constants/environment_state/marketinfoconstants) ·
 [Referensi transaksi MT5](https://www.mql5.com/en/docs/event_handlers/ontradetransaction)
+
+## Manajemen posisi AU-015
+
+- Mutasi hanya berjalan pada tick dalam mode demo-auto dengan akun demo aktual,
+  koneksi dan izin trading aktif. Posisi wajib cocok dengan akun/server,
+  simbol, magic, tiket terkini, dan order pembuka yang tercatat di jurnal
+  AU-014. History posisi harus menunjukkan satu order pembuka yang tervalidasi
+  dan volume yang cocok. Penambahan posisi dari order lain, reversal, dan
+  history ambigu memblokir aksi. EA memeriksa proteksi server-side dan mencatat
+  alert saat SL atau TP hilang.
+- `R` memakai jarak antara harga rata-rata tertimbang fill pembuka dan SL
+  awal yang dibuktikan oleh deal dan order broker. Pemicu memakai Bid untuk BUY
+  dan Ask untuk SELL. Pada +1R, SL mengunci buffer harga sebesar nilai terbesar
+  antara satu tick dan `InpPlanRoundTripCostPrice`, dibulatkan ke arah profit.
+  Buffer adalah estimasi biaya yang dikonfigurasi. Default satu tick belum
+  tentu mencakup komisi, swap, atau slippage broker.
+- Pada +1,5R, trailing memakai close M15 terakhir dikurangi/ditambah
+  `InpTrailingAtrMultiplier` kali ATR M15 shift 1, dan ekstrem terjauh dari
+  tiga bar M15 tertutup. Untuk SELL, level berbasis Bid diterjemahkan ke Ask
+  memakai spread snapshot. EA memilih jarak yang lebih longgar dari kedua
+  komponen, dengan break-even sebagai batas minimum proteksi. Jika data
+  trailing belum siap, break-even dapat dievaluasi dari basis posisi dan
+  quote yang valid. EA mempertahankan TP dan hanya memperketat SL setelah
+  pembulatan tick dan pemeriksaan stop/freeze untuk SL/TP.
+- Partial TP OFF secara default. Opt-in demo hedging mencoba satu pengurangan
+  setelah SL mencapai break-even, pada +1,5R dan 50% volume secara default.
+  Volume close dibulatkan turun ke step broker. Volume close dan sisa posisi
+  harus memenuhi volume minimum, volume close dibatasi maksimum broker,
+  dan request harus mendukung FOK. Mode netting, IOC-only, dan posisi yang
+  pernah dikurangi dilewati. TP server-side tetap melindungi sisa posisi.
+- Sebelum setiap kirim, EA menjalankan `OrderCheck`, menyimpan intent ke file
+  lock, dan membaca ulang konteks akun, posisi, quote dan order aktif.
+  Journal mencatat reason code dan retcode. SL dikonfirmasi saat level yang
+  diminta dan TP terlihat pada posisi. Partial TP dikonfirmasi dari order
+  dan deal close serta volume posisi yang cocok. Timeout atau hasil ambigu
+  menunggu rekonsiliasi dan memblokir entry saat posisi terkait masih aktif.
+  Penolakan SL yang definitif boleh dievaluasi ulang pada quote yang lebih
+  baru, berjarak setidaknya satu detik. Intent partial yang sudah ditulis
+  memakai satu jatah posisi, termasuk ketika broker menolak.
+- Entry gates news/AI, leverage dan daily loss tetap berlaku untuk entry.
+  Pengelolaan posisi berjalan saat gate tersebut memblokir entry. Kill
+  switch menghentikan mutasi, dan timer hanya mencatat rekonsiliasi.
+  SL/TP yang sudah ada tetap berada di server broker.
+- File AU-014 dengan header lock asli dapat dibuka langsung. Catatan AU-015
+  ditambahkan ke file lock saat aksi pertama. Simpan file `.lock` dan
+  `.bin` sebagai pasangan dan hentikan EA lama sebelum memasang build baru.
+  Jalankan satu mesin eksekusi per akun. Hindari penulis lain atau perubahan
+  manual saat request posisi masih pending karena lock hanya mencakup instance
+  Aurum yang memakai Common Files yang sama. Bila bukti broker ambigu,
+  periksa Journal dan history di terminal demo sambil mempertahankan kedua
+  file. Pengujian native tercatat di [laporan tes](TEST_REPORT.md).
+
+[Properti deal MT5](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties) ·
+[Stop dan freeze](https://www.mql5.com/en/book/automation/symbols/symbols_spreads_levels)

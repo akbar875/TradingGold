@@ -2,7 +2,9 @@
 
 Ikuti README untuk venv dan instalasi paket. Ekstra `[mt5]` hanya untuk Windows
 desktop dengan terminal yang sudah login. Gunakan akun demo untuk verifikasi
-integrasi. Kedua preset tetap signal-only dan pengelolaan posisi mengikuti AU-015.
+integrasi. Kedua preset tetap signal-only dan partial TP tetap OFF.
+Lihat [kontrak manajemen posisi demo](RISK_MANAGEMENT.md#manajemen-posisi-au-015)
+untuk kompatibilitas jurnal saat memperbarui EA.
 
 1. Di MT5 pilih File > Open Data Folder.
 2. Salin mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5 ke MQL5/Experts dan folder

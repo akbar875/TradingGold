@@ -24,7 +24,8 @@ enum {
     TRADE_RETCODE_INVALID_VOLUME = 10014, TRADE_RETCODE_INVALID_PRICE = 10015,
     TRADE_RETCODE_INVALID_STOPS = 10016, TRADE_RETCODE_TRADE_DISABLED = 10017,
     TRADE_RETCODE_MARKET_CLOSED = 10018, TRADE_RETCODE_NO_MONEY = 10019,
-    TRADE_RETCODE_PRICE_CHANGED = 10020, TRADE_RETCODE_INVALID_FILL = 10030
+    TRADE_RETCODE_PRICE_CHANGED = 10020, TRADE_RETCODE_PRICE_OFF = 10021,
+    TRADE_RETCODE_FROZEN = 10029, TRADE_RETCODE_INVALID_FILL = 10030
 };
 enum {
     TRADE_ACTION_DEAL, MQL_TESTER, MQL_TRADE_ALLOWED, TERMINAL_CONNECTED, TERMINAL_TRADE_ALLOWED,
@@ -41,7 +42,11 @@ enum {
     ORDER_STATE_FILLED, ORDER_STATE_CANCELED, ORDER_STATE_REJECTED, ORDER_STATE_EXPIRED,
     DEAL_ORDER, DEAL_MAGIC, DEAL_TYPE, DEAL_SYMBOL, DEAL_ENTRY, DEAL_VOLUME, DEAL_POSITION_ID,
     DEAL_TYPE_BUY, DEAL_TYPE_SELL, DEAL_ENTRY_IN, DEAL_ENTRY_OUT, DEAL_ENTRY_OUT_BY,
-    POSITION_MAGIC, POSITION_SYMBOL, POSITION_IDENTIFIER, POSITION_SL, POSITION_TP
+    POSITION_MAGIC, POSITION_SYMBOL, POSITION_IDENTIFIER, POSITION_SL, POSITION_TP,
+    POSITION_TYPE, POSITION_TYPE_BUY, POSITION_TYPE_SELL, POSITION_TIME_UPDATE_MSC, POSITION_PRICE_OPEN,
+    POSITION_VOLUME, SYMBOL_VOLUME_MIN, SYMBOL_VOLUME_MAX, SYMBOL_VOLUME_STEP,
+    DEAL_PRICE, DEAL_SL, DEAL_TIME_MSC, DEAL_ENTRY_INOUT, TRADE_ACTION_SLTP,
+    SYMBOL_TRADE_TICK_SIZE, SYMBOL_TRADE_STOPS_LEVEL, SYMBOL_TRADE_FREEZE_LEVEL
 };
 enum ENUM_ORDER_TYPE_FILLING { ORDER_FILLING_FOK, ORDER_FILLING_IOC };
 constexpr int SYMBOL_FILLING_FOK = 1, SYMBOL_FILLING_IOC = 2;
@@ -55,7 +60,7 @@ struct MqlTradeRequest {
     ulong magic = 0;
     ENUM_ORDER_TYPE type = ORDER_TYPE_BUY;
     double volume = 0, price = 0, sl = 0, tp = 0;
-    ulong deviation = 0;
+    ulong deviation = 0, position = 0;
     ENUM_ORDER_TYPE_FILLING type_filling = ORDER_FILLING_FOK;
     string comment;
 };
@@ -65,6 +70,7 @@ struct MqlTradeResult {
     ulong order = 0, deal = 0;
     double volume = 0, price = 0;
 };
+struct MqlTradeCheckResult { uint retcode = 0; };
 
 struct BrokerRow {
     ulong ticket;
@@ -98,6 +104,11 @@ struct DemoFixture {
     int submissions = 0;
     MqlTradeResult response;
     MqlTradeRequest last_request;
+    MqlTick quote{1900, 2003.0, 2003.1, 1900000};
+    long stops = 0, freeze = 0;
+    double tick_size = 0.01, min_volume = 0.01, max_volume = 5, volume_step = 0.01;
+    bool check_ok = true;
+    bool change_on_check = false;
 } demo;
 
 class CTrade {
@@ -151,12 +162,38 @@ bool SymbolInfoInteger(const string &, int property, long &value) {
         case SYMBOL_FILLING_MODE: value = demo.filling; return true;
         case SYMBOL_ORDER_MODE: value = demo.order_modes; return true;
         case SYMBOL_TRADE_MODE: value = demo.trade_mode; return true;
+        case SYMBOL_TRADE_STOPS_LEVEL: value = demo.stops; return true;
+        case SYMBOL_TRADE_FREEZE_LEVEL: value = demo.freeze; return true;
     }
     return false;
 }
 bool SymbolInfoDouble(const string &symbol, int property, double &value) {
-    value = SymbolInfoDouble(symbol, property);
+    switch (property) {
+        case SYMBOL_TRADE_TICK_SIZE: value = demo.tick_size; break;
+        case SYMBOL_VOLUME_MIN: value = demo.min_volume; break;
+        case SYMBOL_VOLUME_MAX: value = demo.max_volume; break;
+        case SYMBOL_VOLUME_STEP: value = demo.volume_step; break;
+        default: value = SymbolInfoDouble(symbol, property); break;
+    }
     return true;
+}
+bool SymbolInfoTick(const string &, MqlTick &quote) { quote = demo.quote; return true; }
+datetime TimeTradeServer() { return demo.quote.time; }
+string DoubleToString(double value, int digits) {
+    char output[80];
+    std::snprintf(output, sizeof(output), "%.*f", digits, value);
+    return output;
+}
+bool OrderCheck(const MqlTradeRequest &, MqlTradeCheckResult &result) {
+    if (demo.change_on_check) ++demo.quote.time_msc;
+    result.retcode = demo.check_ok ? 0 : TRADE_RETCODE_FROZEN;
+    return demo.check_ok;
+}
+bool OrderSend(const MqlTradeRequest &request, MqlTradeResult &result) {
+    demo.last_request = request;
+    ++demo.submissions;
+    result = demo.response;
+    return result.retcode != TRADE_RETCODE_TIMEOUT;
 }
 template<class... Args> void PrintFormat(const char *, Args...) {}
 string StringSubstr(const string &value, int start, int count) { return value.substr(start, count); }
@@ -204,8 +241,17 @@ int PositionsTotal() { return static_cast<int>(demo.positions.size()); }
 int HistoryOrdersTotal() { return static_cast<int>(demo.orders.size()); }
 int HistoryDealsTotal() { return static_cast<int>(demo.deals.size()); }
 bool HistorySelect(datetime from, datetime to) { return demo.history_ok && from <= to; }
+bool HistorySelectByPosition(ulong id) { return demo.history_ok && id == 52; }
 ulong OrderGetTicket(int index) { demo.selected_order = index; return demo.active_orders.at(index).ticket; }
 ulong PositionGetTicket(int index) { demo.selected_position = index; return demo.positions.at(index).ticket; }
+bool PositionSelectByTicket(ulong ticket) {
+    for (std::size_t index = 0; index < demo.positions.size(); ++index)
+        if (demo.positions[index].ticket == ticket) {
+            demo.selected_position = index;
+            return true;
+        }
+    return false;
+}
 ulong HistoryOrderGetTicket(int index) { return demo.orders.at(index).ticket; }
 ulong HistoryDealGetTicket(int index) { return demo.deals.at(index).ticket; }
 long OrderGetInteger(int property) { return demo.active_orders.at(demo.selected_order).numbers.at(property); }
@@ -230,7 +276,7 @@ bool HistoryDealGetInteger(ulong ticket, int property, long &value) {
     return false;
 }
 
-#include <Aurum/DemoExecution.mqh>
+#include <Aurum/PositionManagement.mqh>
 
 static constexpr long magic = 260013;
 static constexpr datetime execution_time = 1900;
@@ -443,9 +489,213 @@ void ExposureOwnership() {
     assert(AurumExecutionExposure("XAUUSDm", magic, false) == "EXECUTION_FOREIGN_NETTING_POSITION");
 }
 
+struct ManagedFixture {
+    int lock, journal;
+    string account;
+    AurumPositionSettings settings{1.0, 1.5, 2.0, false, 1.5, 0.5, 0.07, 30};
+    AurumPositionTrail trail{};
+    bool safe = false;
+
+    ManagedFixture() {
+        demo = {};
+        account = AurumExecutionAccount();
+        lock = FileOpen("anchor", FILE_COMMON);
+        journal = AurumOpenExecutionJournal(lock, "journal", 123, account, "XAUUSDm", magic, execution_time, true);
+        assert(journal != INVALID_HANDLE);
+        auto record = Candidate(42, "XAUUSDm");
+        assert(AurumAppendExecution(journal, record));
+        record.order = 51;
+        record.deal = 61;
+        record.phase = EXEC_SETTLED;
+        assert(AurumAppendExecution(journal, record));
+        demo.orders.push_back({51, {{ORDER_POSITION_ID, 52}, {ORDER_MAGIC, magic}, {ORDER_TYPE, ORDER_TYPE_BUY},
+                                    {ORDER_STATE, ORDER_STATE_FILLED}},
+                               {{ORDER_SL, 1998}, {ORDER_TP, 2006},
+                                {ORDER_VOLUME_INITIAL, 0.04}, {ORDER_VOLUME_CURRENT, 0}},
+                               {{ORDER_SYMBOL, "XAUUSDm"}}});
+        demo.deals.push_back({61, {{DEAL_POSITION_ID, 52}, {DEAL_MAGIC, magic}, {DEAL_ORDER, 51},
+                                   {DEAL_ENTRY, DEAL_ENTRY_IN}, {DEAL_TYPE, DEAL_TYPE_BUY}},
+                              {{DEAL_VOLUME, 0.04}, {DEAL_PRICE, 2000}, {DEAL_SL, 1998}},
+                              {{DEAL_SYMBOL, "XAUUSDm"}}});
+        demo.positions.push_back({70, {{POSITION_IDENTIFIER, 52}, {POSITION_MAGIC, magic},
+                                       {POSITION_TYPE, POSITION_TYPE_BUY}, {POSITION_TIME_UPDATE_MSC, 1900000}},
+                                  {{POSITION_PRICE_OPEN, 2000}, {POSITION_SL, 1998}, {POSITION_TP, 2006},
+                                   {POSITION_VOLUME, 0.04}}, {{POSITION_SYMBOL, "XAUUSDm"}}});
+    }
+
+    string run(bool send = true) {
+        return AurumManagePosition(lock, journal, 123, account, "XAUUSDm", magic, 0, settings,
+                                   trail, demo.positions[0].ticket, send, safe);
+    }
+
+    void restart() {
+        FileClose(journal);
+        FileClose(lock);
+        lock = FileOpen("anchor", FILE_COMMON);
+        journal = AurumOpenExecutionJournal(lock, "journal", 123, account, "XAUUSDm", magic, execution_time, false);
+        assert(journal != INVALID_HANDLE);
+    }
+
+    void quote(double bid) {
+        demo.quote.bid = bid;
+        demo.quote.ask = bid + 0.10;
+        demo.quote.time_msc += 1000;
+        ++demo.quote.time;
+    }
+};
+
+void StopManagement() {
+    ManagedFixture fixture;
+    demo.tick_size = 0.05;
+    fixture.quote(2001.99);
+    assert(fixture.run().empty() && demo.submissions == 0);
+    fixture.quote(2002);
+    assert(fixture.run(false).empty() && demo.submissions == 0);
+    demo.response.retcode = TRADE_RETCODE_TIMEOUT;
+    assert(fixture.run() == "POSITION_STOP_PENDING" && !fixture.safe && demo.submissions == 1);
+    assert(demo.last_request.action == TRADE_ACTION_SLTP && demo.last_request.position == 70 &&
+           std::abs(demo.last_request.sl - 2000.10) < 1e-8 && demo.last_request.tp == 2006);
+    assert(FileOpen("anchor", FILE_COMMON) == INVALID_HANDLE);
+    fixture.restart();
+    fixture.quote(2003);
+    fixture.settings.partial_enabled = true;
+    assert(fixture.run() == "POSITION_STOP_PENDING" && !fixture.safe && demo.submissions == 1);
+    demo.positions[0].ticket = 71;
+    demo.positions[0].amounts[POSITION_SL] = 2000.1;
+    demo.positions[0].amounts[POSITION_TP] = 2005.9;
+    assert(fixture.run(false) == "POSITION_STOP_PENDING");
+    demo.positions[0].amounts[POSITION_TP] = 2006;
+    assert(fixture.run(false) == "POSITION_STOP_CONFIRMED" && fixture.safe && demo.submissions == 1);
+    fixture.settings.partial_enabled = false;
+    fixture.trail = {0.10, 2002.65, 2001.83, 2002.8, 1800};
+    fixture.quote(2002.99);
+    assert(fixture.run().empty() && demo.submissions == 1);
+    fixture.quote(2003);
+    demo.response.retcode = TRADE_RETCODE_DONE;
+    assert(fixture.run() == "POSITION_STOP_PENDING" && !fixture.safe);
+    assert(demo.last_request.position == 71 && std::abs(demo.last_request.sl - 2001.80) < 1e-8);
+    demo.positions[0].amounts[POSITION_SL] = 2002;
+    assert(fixture.run(false) == "POSITION_STOP_PENDING");
+    demo.positions[0].amounts[POSITION_SL] = 2001.8;
+    assert(fixture.run(false) == "POSITION_STOP_CONFIRMED");
+    demo.positions[0].amounts[POSITION_SL] = 2002;
+    fixture.quote(2003.9);
+    assert(fixture.run().empty() && demo.submissions == 2);
+    demo.freeze = 100;
+    fixture.quote(2005.01);
+    assert(fixture.run() == "POSITION_FROZEN" && demo.submissions == 2);
+
+    AurumManagedPosition sell{71, 52, POSITION_TYPE_SELL, 1900000, 2000, 2002, 1994, 0.04};
+    AurumPlanBroker broker{0.01, 0.05, 0, 0};
+    const MqlTick quote{1900, 1996.9, 1997.0, 1900000};
+    const AurumPositionTrail sell_trail{0.10, 1997.30, 1997.0, 1998.01, 1800};
+    const double stop = AurumManagedStop(sell, 2000, fixture.settings, broker, quote, sell_trail, 1.5);
+    assert(std::abs(stop - 1998.15) < 1e-8);
+    sell.stop = 1998.10;
+    assert(AurumManagedStop(sell, 2000, fixture.settings, broker, quote, sell_trail, 1.5) == 0);
+    auto stale = sell_trail;
+    stale.bar_close = 900;
+    sell.stop = 2002;
+    assert(std::abs(AurumManagedStop(sell, 2000, fixture.settings, broker, quote, stale, 1.5) - 1999.90) < 1e-8);
+    assert(AurumManagedStop(sell, 2000, fixture.settings, broker, quote, stale, 0.9999) == 0);
+    assert(std::abs(AurumManagedStop(sell, 2000, fixture.settings, broker, quote, stale, 1.0) - 1999.90) < 1e-8);
+}
+
+void PartialOnceAndOwnership() {
+    ManagedFixture fixture;
+    demo.positions[0].amounts[POSITION_SL] = 2000.07;
+    assert(fixture.run().empty() && demo.submissions == 0);
+    fixture.settings.partial_enabled = true;
+    demo.margin_mode = ACCOUNT_MARGIN_MODE_RETAIL_NETTING;
+    assert(fixture.run() == "POSITION_PARTIAL_UNSUPPORTED_OR_VOLUME");
+    demo.margin_mode = ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
+    demo.filling = SYMBOL_FILLING_IOC;
+    assert(fixture.run() == "POSITION_PARTIAL_UNSUPPORTED_OR_VOLUME");
+    demo.filling = SYMBOL_FILLING_FOK;
+    demo.min_volume = 0.03;
+    assert(fixture.run() == "POSITION_PARTIAL_UNSUPPORTED_OR_VOLUME");
+    demo.min_volume = 0.01;
+    demo.response.retcode = TRADE_RETCODE_TIMEOUT;
+    assert(fixture.run() == "POSITION_PARTIAL_PENDING" && !fixture.safe && demo.submissions == 1);
+    assert(demo.last_request.action == TRADE_ACTION_DEAL && demo.last_request.position == 70 &&
+           demo.last_request.type == ORDER_TYPE_SELL && demo.last_request.type_filling == ORDER_FILLING_FOK &&
+           demo.last_request.volume == 0.02 && demo.last_request.comment == "AP1-52");
+    fixture.restart();
+    fixture.quote(2003.1);
+    assert(fixture.run() == "POSITION_PARTIAL_PENDING" && demo.submissions == 1);
+    demo.orders.push_back({53, {{ORDER_POSITION_ID, 52}, {ORDER_STATE, ORDER_STATE_FILLED}}, {},
+                           {{ORDER_COMMENT, "AP1-52"}}});
+    demo.deals.push_back({62, {{DEAL_POSITION_ID, 52}, {DEAL_MAGIC, magic}, {DEAL_ORDER, 53},
+                               {DEAL_ENTRY, DEAL_ENTRY_OUT}, {DEAL_TYPE, DEAL_TYPE_SELL},
+                               {DEAL_TIME_MSC, 1901000}}, {{DEAL_VOLUME, 0.02}}, {{DEAL_SYMBOL, "XAUUSDm"}}});
+    assert(fixture.run(false) == "POSITION_BASIS_UNAVAILABLE" && !fixture.safe);
+    demo.positions[0].amounts[POSITION_VOLUME] = 0.02;
+    assert(fixture.run(false) == "POSITION_PARTIAL_CONFIRMED" && fixture.safe);
+    fixture.restart();
+    assert(fixture.run().empty() && demo.submissions == 1);
+
+    demo.deals[1].numbers[DEAL_ENTRY] = DEAL_ENTRY_INOUT;
+    assert(fixture.run() == "POSITION_BASIS_UNAVAILABLE" && demo.submissions == 1);
+    demo.positions[0].numbers[POSITION_MAGIC] = magic + 1;
+    assert(fixture.run() == "POSITION_OWNERSHIP_UNKNOWN" && demo.submissions == 1);
+    demo.positions[0].numbers[POSITION_MAGIC] = magic;
+    demo.positions[0].amounts[POSITION_SL] = 0;
+    assert(fixture.run() == "EXECUTION_PROTECTION_MISSING" && demo.submissions == 1);
+}
+
+void InvalidManagementCannotSend() {
+    ManagedFixture fixture;
+    fixture.settings.trailing_atr = -1;
+    assert(fixture.run() == "POSITION_SETTINGS_INVALID" && !fixture.safe && demo.submissions == 0);
+    fixture.settings.trailing_atr = 2;
+    demo.history_ok = false;
+    assert(fixture.run() == "POSITION_BASIS_UNAVAILABLE" && !fixture.safe && demo.submissions == 0);
+    demo.history_ok = true;
+    demo.account_mode = ACCOUNT_TRADE_MODE_REAL;
+    assert(fixture.run().empty() && demo.submissions == 0);
+    demo.account_mode = ACCOUNT_TRADE_MODE_DEMO;
+    demo.tester = true;
+    assert(fixture.run().empty() && demo.submissions == 0);
+    demo.tester = false;
+    demo.check_ok = false;
+    assert(fixture.run() == "POSITION_CHECK_REJECTED" && demo.submissions == 0);
+    demo.check_ok = true;
+    demo.change_on_check = true;
+    assert(fixture.run() == "POSITION_CONTEXT_CHANGED" && demo.submissions == 0);
+    demo.change_on_check = false;
+    fixture.quote(2003.1);
+    demo.fail_write = true;
+    assert(fixture.run() == "POSITION_STATE_UNAVAILABLE" && !fixture.safe && demo.submissions == 0);
+    demo.fail_write = false;
+    demo.response.retcode = TRADE_RETCODE_INVALID_STOPS;
+    assert(fixture.run() == "POSITION_BROKER_REJECTED" && fixture.safe && demo.submissions == 1);
+    assert(fixture.run() == "POSITION_WAIT_FRESH_QUOTE" && demo.submissions == 1);
+    fixture.quote(2003.2);
+    demo.fail_flush = true;
+    assert(fixture.run() == "POSITION_STATE_UNAVAILABLE" && !fixture.safe && demo.submissions == 1);
+    demo.fail_flush = false;
+    demo.files.at("anchor").push_back(0);
+    assert(fixture.run() == "POSITION_STATE_UNAVAILABLE" && !fixture.safe && demo.submissions == 1);
+}
+
+void PartialRejectionConsumesOneAttempt() {
+    ManagedFixture fixture;
+    fixture.settings.partial_enabled = true;
+    demo.positions[0].amounts[POSITION_SL] = 2000.07;
+    demo.response.retcode = TRADE_RETCODE_INVALID_VOLUME;
+    assert(fixture.run() == "POSITION_BROKER_REJECTED" && fixture.safe && demo.submissions == 1);
+    fixture.restart();
+    fixture.quote(2003.1);
+    assert(fixture.run().empty() && fixture.safe && demo.submissions == 1);
+}
+
 int main() {
     RequestAndDemoPermissions();
     JournalRestartAndLateFill();
     RetryAndCorruption();
     ExposureOwnership();
+    StopManagement();
+    PartialOnceAndOwnership();
+    InvalidManagementCannotSend();
+    PartialRejectionConsumesOneAttempt();
 }
