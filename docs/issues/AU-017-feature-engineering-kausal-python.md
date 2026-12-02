@@ -1,10 +1,12 @@
 # [AU-017] Feature engineering kausal Python
 
-- Status: OPEN
+- Status: DONE (fitur historis terverifikasi offline)
 - Priority: P0
 - Epic / label: area:ml, priority:P0, type:feature
 - Dependencies: AU-006
 - Publication: [GitHub #17](https://github.com/akbar875/TradingGold/issues/17)
+- PR/commit: [PR #49](https://github.com/akbar875/TradingGold/pull/49),
+  implementasi `c5aeef6`.
 
 ## Latar belakang
 
@@ -19,18 +21,21 @@ yang gagal. Lihat [kontrak AU-017](../ML_METHODOLOGY.md#kontrak-fitur-au-017).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi dependensi AU-006 dan kontrak input/output.
+- [x] Implementasikan fitur berversi dengan reason code dan fail-closed path.
+- [x] Tambahkan kasus positif, negatif, dan regresi yang relevan.
+- [x] Perbarui dokumentasi, konfigurasi, dan bukti tes.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
-- [ ] Tests memastikan perubahan future candles tidak mengubah fitur masa lalu.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Mutasi masa depan masing-masing M15/H1/H4 tidak mengubah vektor,
+  waktu sumber, atau status baris pada cutoff sebelumnya.
+- [x] Input invalid ditolak atau menghasilkan baris tanpa vektor fitur.
+- [x] Suite offline **PASS** dengan 220 tes. Integrasi broker, parity buffer
+  MT5, dan MetaEditor **NOT RUN** pada verifikasi offline ini. Lihat
+  [laporan tes](../TEST_REPORT.md#au-017--fitur-historis-kausal-2-desember-2026).
+- [x] Metodologi mendokumentasikan formula, satuan, jendela dan batas kontrak.
 
 ## Skenario tes
 

@@ -366,6 +366,25 @@ demo **NOT RUN** karena terminal tidak tersedia. Validasi kalender MT5,
 jadwal sesi aktual dan transisi DST broker masih memerlukan terminal.
 Lihat [prosedur replay](RISK_MANAGEMENT.md#replay-kalender-di-strategy-tester).
 
+## AU-017 — fitur historis kausal, 2 Desember 2026
+
+[PR #49](https://github.com/akbar875/TradingGold/pull/49), implementasi
+`c5aeef6`. Matriks CI tersedia di [checks PR](https://github.com/akbar875/TradingGold/pull/49/checks).
+
+`scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14.
+220 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy, doctor
+offline dan ambang coverage lulus. Coverage fitur 96%, config 99%, CLI
+97%, data quality 99%, dan adapter MT5 98%.
+
+Fixture sintetis membandingkan baris riwayat terpotong, penuh dan dimutasi
+pada masing-masing timeframe. Tes memeriksa nilai vektor, status, dan waktu
+tutup sumber. Kasus tambahan mencakup cutoff HTF tepat, stale, warm-up,
+gap dengan dan tanpa jadwal, metadata bercampur, OHLCV/spread invalid,
+denominator nol atau non-finite, urutan kolom, dan satuan indikator.
+
+Broker MT5, parity buffer indikator MT5, dan MetaEditor **NOT RUN**.
+Verifikasi ini menggunakan data sintetis dan hanya mengubah modul Python.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
