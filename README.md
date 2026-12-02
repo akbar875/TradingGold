@@ -15,10 +15,13 @@ Dalam mode default, aksi entry selalu `WAIT` dengan alasan yang diurutkan.
 EA memiliki jalur opt-in khusus akun demo dengan pemeriksaan broker, SL/TP,
 rekonsiliasi persisten, dan pengelolaan stop bagi posisi miliknya.
 Python dan dashboard tetap read-only terhadap broker.
-News dan AI yang diwajibkan memblokir entry saat statusnya belum valid.
+Guard entry memeriksa sesi simbol broker, rollover, spread/ATR, dan kalender
+USD high-impact. News dan AI yang diwajibkan memblokir entry saat statusnya
+belum valid.
 Lihat [aturan strategi](docs/STRATEGY_RULES.md) dan
 [kontrak eksekusi demo](docs/RISK_MANAGEMENT.md#eksekusi-demo-au-014) serta
-[manajemen posisi](docs/RISK_MANAGEMENT.md#manajemen-posisi-au-015).
+[manajemen posisi](docs/RISK_MANAGEMENT.md#manajemen-posisi-au-015) serta
+[guard pasar](docs/RISK_MANAGEMENT.md#guard-pasar-au-016).
 
 ## Mulai di Windows
 

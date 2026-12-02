@@ -29,7 +29,12 @@ tanpa mengirim order. File Common Files menyimpan intent dan hasil per akun.
 Manajemen posisi demo memakai lock akun yang sama. Jurnal entry dan riwayat
 deal membuktikan asal posisi, fill dan SL awal. Tail file lock menyimpan
 intent modifikasi dan partial close sebelum request, lalu menyimpan
-penyelesaian berdasarkan bukti broker. Timer hanya merekonsiliasi.
+penyelesaian berdasarkan bukti broker. Timer merekonsiliasi tanpa mengirim order.
+Guard pasar memakai kalender USD dengan cache dalam memori yang diperbarui oleh
+timer. Evaluasi entry membaca sesi broker dan spread tick yang dibandingkan
+dengan ATR historis. Jalur demo mengulang pemeriksaan market safety setelah
+reservasi, tepat sebelum submit. Strategy Tester dapat memakai fixture kalender
+sintetis melalui evaluator yang sama.
 Dashboard menampilkan empty states.
 
 ## Kontrak dan peta pengembangan
@@ -46,7 +51,7 @@ Dashboard menampilkan empty states.
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-015. Sesi/news dan integrasi AI mengikuti AU-016 dan AU-022. |
+| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016. Integrasi AI mengikuti AU-022. |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong

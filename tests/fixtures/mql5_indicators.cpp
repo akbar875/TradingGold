@@ -880,6 +880,20 @@ void CheckSignalGatesAndClaims() {
     ExpectSignalReasons(result, {"NEWS_UNKNOWN", "AI_UNAVAILABLE"});
 
     const string id = result.signal_id;
+    AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
+                        setup, scope, true, false, result, true, AURUM_NEWS_CLEAR);
+    assert(result.reason_count == 0 && result.signal_id == id);
+    AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
+                        setup, scope, true, false, result, true, AURUM_NEWS_BLOCKED,
+                        "ROLLOVER_BLOCK", "REGIME_SPREAD_TOO_WIDE");
+    ExpectSignalReasons(result, {"REGIME_SPREAD_TOO_WIDE", "ROLLOVER_BLOCK", "NEWS_BLOCK"});
+    assert(result.technical_score == 100 && result.signal_id == id);
+    AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
+                        setup, scope, true, false, result, true, AURUM_NEWS_CLEAR, "",
+                        "SPREAD_QUOTE_INVALID");
+    ExpectSignalReasons(result, {"SPREAD_QUOTE_INVALID"});
+    no_candidate();
+    evaluate(INDICATORS_READY, INDICATORS_READY, setup, scope, true, true);
     claim_file = {};
     string path;
     datetime watermark = 0;

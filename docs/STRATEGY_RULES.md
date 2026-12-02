@@ -49,7 +49,8 @@ setiap 15 menit dengan OHLC valid. Gap sesi menghasilkan WAIT sampai jendela
 kembali lengkap. Spread berasal dari `MqlRates.spread` candle keputusan dan
 dikonversi ke satuan harga dengan `SYMBOL_POINT`. Spread nol atau negatif,
 ATR saat ini nol, dan baseline ATR yang tidak positif memblokir arah.
-Guard spread tick, sesi, rollover dan kalender dicakup oleh AU-016.
+Guard spread tick, sesi, rollover dan kalender dinilai untuk entry per tick.
+Lihat [guard pasar AU-016](RISK_MANAGEMENT.md#guard-pasar-au-016).
 Lihat [CopyRates](https://www.mql5.com/en/docs/series/copyrates) dan
 [CopyBuffer](https://www.mql5.com/en/docs/series/copybuffer).
 

@@ -23,6 +23,8 @@
   Kedua preset tetap signal-only.
 - AU-015: break-even, trailing ATR/swing dari bar tertutup, dan partial TP
   opt-in untuk demo hedging dengan rekonsiliasi persisten. Partial TP default OFF.
+- AU-016: sesi broker dan rollover yang dapat dikonfigurasi, guard spread/ATR,
+  kalender USD high-impact fail-closed, dan replay news sintetis di Tester.
 
 ## 0.3.0.dev0 — 22 November 2026
 

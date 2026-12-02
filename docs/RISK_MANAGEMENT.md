@@ -99,7 +99,7 @@ memerlukan verifikasi native.
   mode akun demo aktual, koneksi dan izin EA, terminal serta akun.
   Akun real dan contest serta Strategy Tester diblokir di jalur kirim.
   News unknown atau AI invalid saat diwajibkan tetap memblokir entry.
-  Fitur news bawaan menunggu AU-016. AI yang diwajibkan menunggu AU-022.
+  Kalender bawaan mengikuti AU-016. AI yang diwajibkan menunggu AU-022.
 - Sebelum entry, EA membaca ulang signal bar tertutup, quote, plan dan sizing,
   memperbarui AU-013, memeriksa exposure, dan menjalankan `OrderCheck`.
   Request market CTrade sinkron memuat SL dan TP sekaligus. Deviation dalam
@@ -203,3 +203,72 @@ memerlukan verifikasi native.
 
 [Properti deal MT5](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties) ·
 [Stop dan freeze](https://www.mql5.com/en/book/automation/symbols/symbols_spreads_levels)
+
+## Guard pasar AU-016
+
+Entry harus berada di sesi aktif dan di jadwal trading simbol broker. Preset
+memakai sesi aktif 0–1440 menit pada jam dinding server broker. Awal inklusif
+dan akhir eksklusif. Nilai awal yang lebih besar dari akhir melintasi tengah
+malam. EA membaca hari server dan detik dalam hari tersebut, lalu mencocokkan
+jadwal trading yang sudah diterjemahkan terminal ke zona broker, termasuk sesi
+hari sebelumnya yang masih berjalan. Dengan definisi jam dinding ini, broker
+menentukan transisi DST. Jam yang muncul dua kali mengikuti aturan yang sama
+pada kedua kemunculan. Jam yang dilompati tidak dievaluasi. Pengguna yang ingin
+menjaga jam UTC atau jam bursa tertentu perlu menyesuaikan input sesi saat
+hubungan zonanya berubah. Jadwal mingguan broker dapat melewatkan pengecualian
+hari libur. Jalur demo tetap menjalankan pemeriksaan broker.
+
+Default rollover memblokir pukul 23:45:00 sampai 00:15:00 waktu broker, dengan
+akhir eksklusif. Jam rollover dan lebar window sebelum/sesudahnya dapat
+disesuaikan untuk broker. Input sesi atau rollover yang tidak valid ditolak saat
+inisialisasi. Alasan entry mencakup `SESSION_INACTIVE`, `SESSION_CLOSED`,
+`SESSION_UNKNOWN`, dan `ROLLOVER_BLOCK`.
+
+Guard spread membandingkan `(Ask - Bid) / prior_atr_mean` dengan ambang regime
+(default 0,25). Ambang persis memblokir dengan `REGIME_SPREAD_TOO_WIDE`.
+Tick basi, future, kosong, spread nonpositif atau ATR invalid memblokir
+dengan `SPREAD_QUOTE_INVALID`. Guard spread candle AU-008 juga berlaku.
+
+Timer membaca kalender MT5 untuk mata uang USD. Metadata event menentukan
+`CALENDAR_IMPORTANCE_HIGH`. Default window inklusif dari 30 menit sebelum
+hingga 15 menit sesudah event, dalam waktu server. Event terjadwal yang masuk
+window memblokir dengan `NEWS_BLOCK`. Saat filter diwajibkan, timeout, respons
+parsial, event high-impact tanpa jam pasti dalam hari yang dicakup, metadata
+gagal, atau cache yang belum valid/kedaluwarsa menghasilkan `NEWS_UNKNOWN`.
+Respons kosong hanya dianggap clear setelah katalog USD dapat diverifikasi.
+Upaya refresh dijarakkan 30 detik. Cache berlaku paling lama 60 detik, terikat
+pada konteks akun dan simbol, serta dibatalkan jika clock broker meloncat
+terhadap waktu monotonik atau terminal terputus. Perubahan kalender di antara
+refresh baru terlihat pada pembacaan berikutnya. Menonaktifkan
+`InpRequireNewsFilter` secara eksplisit melewati gate kalender.
+
+Panel menampilkan reason entry. EA demo mengulang pemeriksaan dengan tick
+eksekusi dan memeriksa ulang waktu server, kondisi pasar dan konteks quote
+setelah reservasi. Jika kondisi berubah, jalur pembatalan mencatat reservasi
+selesai tanpa submit. Rekonsiliasi dan proteksi posisi existing tetap diproses
+sesuai aturan AU-014/015. YAML mendokumentasikan nilai referensi, sementara
+EA mengambil input dari preset MT5.
+
+[Jadwal trading simbol](https://www.mql5.com/en/book/automation/symbols/symbols_sessions)
+· [Kalender MT5](https://www.mql5.com/en/docs/calendar/calendarvaluehistory)
+
+### Replay kalender di Strategy Tester
+
+1. Pilih EA, simbol XAUUSD broker, M15 dan periode 14–15 Januari 2025 menurut
+   waktu server. Gunakan riwayat yang cukup untuk warm-up indikator dan model
+   tick yang mencakup batas waktu yang ingin diamati.
+2. Muat preset `Signal_Only`. Biarkan `InpRequireNewsFilter=true`, lalu aktifkan
+   `InpTesterNewsFixture=true` di Tester. Fixture sintetis tertanam di EA;
+   sumbernya tidak memerlukan file kalender atau koneksi broker.
+3. Event contoh USD high-impact pada 14 Januari pukul 14:30 dikenal mulai
+   13:45. Cari `NEWS_BLOCK` sebagai alasan utama atau tambahan antara
+   14:00:00 dan 14:45:00 inklusif. Event contoh USD berdampak rendah dan
+   non-USD high-impact pada 15 Januari pukul 14:30 tidak memblokir berita.
+   Cakupan fixture adalah 14 Januari 00:00 sampai 16 Januari 00:00, akhir
+   eksklusif. Keputusan yang membutuhkan data di luar cakupan kembali
+   `NEWS_UNKNOWN`.
+4. Ulangi dengan fixture dinonaktifkan untuk skenario `NEWS_UNKNOWN`.
+   Periksa reason pada tick yang tersedia. Pengujian ini mengamati gate
+   entry dan tetap dalam mode signal-only.
+
+[Kalender di Strategy Tester](https://www.mql5.com/en/book/advanced/calendar/calendar_cache_tester)

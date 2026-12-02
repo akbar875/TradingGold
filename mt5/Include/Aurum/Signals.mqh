@@ -3,6 +3,7 @@
 
 #include <Aurum/Setups.mqh>
 #include <Aurum/SetupClaims.mqh>
+#include <Aurum/MarketSafety.mqh>
 
 #define AURUM_SCORE_PARTS 6
 #define AURUM_SIGNAL_REASONS 20
@@ -172,7 +173,9 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
                          const AurumRegimeSettings &settings,const AurumRegimeResult &regime,
                          const AurumIndicatorStatus setup_status,const AurumSetupResult &setup,
                          const string scope,const bool require_news,const bool require_ai,
-                         AurumSignalResult &result,const bool execution_enabled=false)
+                         AurumSignalResult &result,const bool execution_enabled=false,
+                         const AurumNewsStatus news=AURUM_NEWS_UNKNOWN,
+                         const string session_reason="",const string spread_reason="")
   {
    ZeroMemory(result);
    result.technical_score=-1;
@@ -203,8 +206,13 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
       if(regime.reason==REGIME_DATA_UNSAFE)
          AurumAddSignalReason(result,EnumToString(regime.reason));
      }
-   if(require_news)
-      AurumAddSignalReason(result,"NEWS_UNKNOWN");
+   if(spread_reason!="")
+      AurumAddSignalReason(result,spread_reason);
+   if(session_reason!="")
+      AurumAddSignalReason(result,session_reason);
+   const string news_reason=AurumRequiredNewsReason(require_news,news);
+   if(news_reason!="")
+      AurumAddSignalReason(result,news_reason);
    if(snapshot_ready)
      {
       const int h1=AurumCompareDirection(snapshot.ema_h1_fast,snapshot.ema_h1_slow);
@@ -219,7 +227,8 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
          if(setup.action==SETUP_WAIT)
             AurumAddSignalReason(result,setup.reason==SETUP_CONFIRMED ?
                                  "SIGNAL_CANDIDATE_INVALID" : EnumToString(setup.reason));
-         else if(scope!="" && !atr_block && !spread_block && !AurumScoreCandidate(snapshot,settings,regime,setup,scope,result))
+         else if(scope!="" && !atr_block && !spread_block && spread_reason!="SPREAD_QUOTE_INVALID" &&
+                 !AurumScoreCandidate(snapshot,settings,regime,setup,scope,result))
             AurumAddSignalReason(result,"SIGNAL_CANDIDATE_INVALID");
         }
      }
