@@ -145,4 +145,51 @@ Pembanding `rules_only` memakai replay, `ml_only` memakai argmax Random Forest,
 `rules_plus_ml` mempertahankan arah yang disepakati dan memilih `WAIT` pada
 ketidaksepakatan, dan `wait` selalu memilih `WAIT`. Biaya dicatat sebagai metadata
 riset. P/L setelah biaya dan swap masuk AU-023. Bukti saat ini memakai histori
-sintetis. Registrasi artifact dan penerapan gate atau kalibrasi model masuk AU-020.
+sintetis.
+
+## Registry dan inferensi AU-020
+
+```powershell
+python -m aurum.cli train --register --dataset data/research.json --symbol XAUUSDm
+python -m aurum.cli predict --once --history data/latest.json --symbol XAUUSDm --model-version <sha256>
+```
+
+`train --register` memakai protokol AU-019. Kandidat dipublikasikan ke
+`models/` atau direktori `--registry` setelah gate lulus. Pakai
+`model_version` dari hasil `REGISTERED` sebagai pilihan operator. Pengulangan
+training pada manifest baru menghasilkan kandidat baru. Model lama tetap
+tersedia dan bisa dipilih kembali selama lolos gate pada waktu inferensi.
+Model baru tidak otomatis mengganti versi yang dipilih operator.
+
+- Pilih temperature dari grid tetap 0,5–3 dengan Brier terendah pada
+  prediksi out-of-sample fold pengembangan yang sudah dipurge. Pilihan seri
+  memakai nilai terdekat ke 1. Final holdout menilai probabilitas mentah,
+  probabilitas terkalibrasi, dan baseline distribusi label training.
+- Gate default mewajibkan minimal 5 sampel untuk tiap kelas pada data
+  kalibrasi dan final holdout, balanced accuracy minimal 0,42, coverage
+  final holdout minimal 0,60, serta Brier terkalibrasi maksimal 0,65
+  dan tidak melebihi baseline prior. Ambang ini dapat diubah melalui YAML.
+  Angka tersebut adalah kebijakan awal riset. Bukti atas kecocokannya
+  untuk histori broker masih diperlukan.
+- Registry menulis JSON kanonis secara atomik. SHA-256 isi menjadi versi
+  dan diverifikasi saat load. Artifact memuat hash dataset, konfigurasi dan
+  schema fitur, source, rentang training, metrik, suhu kalibrasi, pohon RF,
+  serta expiry dari cutoff data terakhir (default 7 hari). Pilih versi hasil
+  run training tepercaya. Loader hanya menerima data JSON bertipe dan tidak
+  menjalankan deserialisasi pickle/joblib.
+- Prediksi membaca objek `schema_version` dan `history` dengan format AU-019.
+  Gunakan snapshot M15/H1/H4 `READY` dari satu sumber. Satu pemanggilan
+  memprediksi satu candle M15 yang baru tutup menurut jam UTC, dengan
+  provenance provider, server, simbol suffix, timeframe, dan point yang sama.
+  Deteksi drift membandingkan mean 32 vektor valid terkini dengan mean training
+  per fitur. Deviasi di atas 6 simpangan baku (floor penyebut 1e-9) memblokir
+  prediksi. Model expired atau drift memerlukan review dan retrain manual.
+- Prediksi valid menghasilkan `p_buy`, `p_sell`, `p_wait` dan expiry yang
+  dibatasi oleh TTL sinyal, expiry model, dan penutupan M15 berikutnya.
+  Probabilitas mengacu pada kelas label triple-barrier. Seri pada peluang
+  tertinggi menghasilkan `WAIT`. Kegagalan memberi exit 1, `NOT_READY`,
+  `WAIT`, dan reason code tanpa field probabilitas.
+
+CLI menghasilkan diagnostik lokal dengan `execution_available=false`.
+Loop per bar dan publikasi Common Files dikerjakan pada AU-021. AU-022
+menggabungkan diagnostik model dengan setup teknikal dan risk gate EA.

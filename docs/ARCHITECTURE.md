@@ -54,7 +54,7 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | features.py | 27 fitur dari M15/H1/H4 tertutup, schema berversi, reason code | AU-017, terverifikasi offline |
 | labels.py | Triple-barrier M15, mask horizon/data invalid, metadata untuk purge | AU-018 |
 | research_input.py, walk_forward.py, train.py | Manifest offline, purge/embargo, RF deterministik, perbandingan dan laporan OOS | AU-019, histori broker belum diverifikasi |
-| model_registry.py, predict.py | Metadata/schema/expiry/quality gate, inference | Direncanakan AU-020 |
+| model_quality.py, model_registry.py, predict.py | Kalibrasi OOS, registry JSON berversi, quality/expiry/drift gate dan inferensi closed-bar | AU-020, jalur offline read-only |
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |

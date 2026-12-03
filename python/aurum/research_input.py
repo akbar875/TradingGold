@@ -78,7 +78,7 @@ def _costs(values: Any) -> dict[str, Any]:
     return values | {"currency": _text(values["currency"]), "spread": "history_points"}
 
 
-def load_research_input(path: Path) -> ResearchInput:
+def _load_document(path: Path) -> tuple[Any, bytes]:
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -87,13 +87,30 @@ def load_research_input(path: Path) -> ResearchInput:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
         if data["schema_version"] != "1.0":
             raise ValueError("RESEARCH_SCHEMA_UNSUPPORTED")
-        frames = data["history"]
-        if set(frames) != set(TIMEFRAME_SECONDS):
-            raise ValueError("RESEARCH_TIMEFRAMES_INVALID")
+        return data, raw
+    except (UnicodeError, json.JSONDecodeError, KeyError, TypeError, RecursionError) as exc:
+        raise ValueError("RESEARCH_INPUT_INVALID") from exc
+
+
+def _history(frames: Any) -> dict[str, HistorySeries]:
+    if set(frames) != set(TIMEFRAME_SECONDS):
+        raise ValueError("RESEARCH_TIMEFRAMES_INVALID")
+    return {timeframe: _series(frames[timeframe], timeframe) for timeframe in TIMEFRAME_SECONDS}
+
+
+def load_inference_history(path: Path) -> dict[str, HistorySeries]:
+    data, _ = _load_document(path)
+    try:
+        return _history(data["history"])
+    except (KeyError, TypeError, OverflowError) as exc:
+        raise ValueError("RESEARCH_HISTORY_INVALID") from exc
+
+
+def load_research_input(path: Path) -> ResearchInput:
+    data, raw = _load_document(path)
+    try:
         replay = data["rules_replay"]
-        history = {
-            timeframe: _series(frames[timeframe], timeframe) for timeframe in TIMEFRAME_SECONDS
-        }
+        history = _history(data["history"])
         primary = history["M15"]
         if (replay["provider"], replay["server"], replay["symbol"]) != (
             primary.provider,
@@ -110,8 +127,6 @@ def load_research_input(path: Path) -> ResearchInput:
             sha256(raw).hexdigest(),
         )
     except (
-        UnicodeError,
-        json.JSONDecodeError,
         KeyError,
         TypeError,
         OverflowError,

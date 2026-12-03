@@ -104,8 +104,13 @@ dikonfigurasi. Lihat [kontrak AU-018](docs/ML_METHODOLOGY.md#kontrak-label-au-01
 histori dan replay rules-only lokal. Keduanya menghasilkan laporan JSON per fold
 dan final holdout. Lihat [format input dan contoh](docs/ML_METHODOLOGY.md#training-dan-evaluasi-au-019).
 
+Gunakan `train --register` untuk menyimpan kandidat yang lolos quality gate.
+`predict --history ... --model-version ...` memeriksa versi yang dipilih dan
+menghasilkan diagnostik probabilitas untuk M15 tertutup terbaru. Lihat
+[kalibrasi, registry, dan cara menjalankan prediksi](docs/ML_METHODOLOGY.md#registry-dan-inferensi-au-020).
+
 33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah produk akhir
-`predict`, `run`, `backtest`, `export-signals`
+`run`, `backtest`, `export-signals`
 sudah mempunyai antarmuka CLI, tetapi mengembalikan `NOT_IMPLEMENTED` dan exit 2.
 Jangan mengartikannya sebagai pipeline yang sudah berjalan.
 

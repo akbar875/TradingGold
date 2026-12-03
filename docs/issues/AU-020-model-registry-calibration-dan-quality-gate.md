@@ -4,7 +4,7 @@
 - Priority: P0
 - Epic / label: area:ml, priority:P0, type:feature
 - Dependencies: AU-019
-- Publication: NOT PUBLISHED
+- Publication: [GitHub #20](https://github.com/akbar875/TradingGold/issues/20)
 - PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
 
 ## Latar belakang
