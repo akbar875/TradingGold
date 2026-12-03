@@ -1,11 +1,11 @@
 # [AU-021] Atomic file bridge Python-MQL5 dengan schema ketat
 
-- Status: OPEN
+- Status: DONE
 - Priority: P0
 - Epic / label: area:infra, priority:P0, type:feature
 - Dependencies: AU-020
 - Publication: [GitHub #21](https://github.com/akbar875/TradingGold/issues/21)
-- PR/commit: lihat riwayat Git dan laporan pengujian AU-021.
+- PR/commit: [PR #53](https://github.com/akbar875/TradingGold/pull/53) dan [laporan pengujian](../TEST_REPORT.md#au-021--bridge-sinyal).
 
 ## Latar belakang
 
@@ -24,14 +24,14 @@ implementasi, bukan klaim source sudah lengkap.
 - [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
 - [x] Tambahkan kasus positif, negatif, dan regression yang relevan.
 - [x] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
 
 ## Acceptance criteria
 
-- [ ] Test stale/account mismatch/partial/corrupt/unknown version => reject.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Payload stale, salah akun, parsial, korup, dan versi asing ditolak.
+- [x] Input invalid menghasilkan reason code, hasil reader kosong, dan publikasi gagal.
+- [x] Uji offline, fixture native sintetis, dan compile MetaEditor PASS. Validasi broker demo NOT RUN.
+- [x] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
 
 ## Skenario tes
 

@@ -27,6 +27,12 @@ struct AurumBridgeSignal
    long expiry_utc;
   };
 
+void AurumBridgeReset(AurumBridgeSignal &signal)
+  {
+   ZeroMemory(signal);
+   signal.action="";
+  }
+
 string AurumBridgeSha256(const string value)
   {
    uchar bytes[],key[],digest[];
@@ -156,7 +162,7 @@ bool AurumBridgeProbability(const string token,double &value)
 string AurumBridgeParse(const string payload,const AurumBridgeContext &context,
                         AurumBridgeSignal &signal)
   {
-   ZeroMemory(signal);
+   AurumBridgeReset(signal);
    if(AurumBridgeFilename(context)=="")
       return "BRIDGE_CONTEXT_INVALID";
    const string header=AURUM_BRIDGE_HEADER;
@@ -218,7 +224,7 @@ string AurumBridgeParse(const string payload,const AurumBridgeContext &context,
 
 string AurumBridgeRead(const AurumBridgeContext &context,AurumBridgeSignal &signal)
   {
-   ZeroMemory(signal);
+   AurumBridgeReset(signal);
    const string path=AurumBridgeFilename(context);
    if(path=="")
       return "BRIDGE_CONTEXT_INVALID";
@@ -250,7 +256,7 @@ string AurumBridgeRead(const AurumBridgeContext &context,AurumBridgeSignal &sign
    const string outcome=AurumBridgeParse(payload,context,signal);
    if(FileIsExist(marker,FILE_COMMON))
      {
-      ZeroMemory(signal);
+      AurumBridgeReset(signal);
       return "BRIDGE_BLOCKED";
      }
    return outcome;

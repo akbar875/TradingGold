@@ -7,10 +7,11 @@ Default EA tetap signal-only, auto-trade nonaktif, dan demo-only.
 ## Publikasi dari terminal demo
 
 ```powershell
-.\.venv\Scripts\python.exe -m aurum.cli run --once --symbol XAUUSDm --history data/history.json --model-version <sha256-model>
+.\.scripts\run_ai.ps1 -Symbol XAUUSDm -History data/history.json -ModelVersion '<sha256-model>'
 ```
 
-Gunakan bentuk input `predict` untuk histori M15/H1/H4 dan versi model tervalidasi
+Wrapper memanggil `python -m aurum.cli run --once`. Gunakan bentuk input
+`predict` untuk histori M15/H1/H4 dan versi model tervalidasi
 dari AU-020. Jalankan sekali setelah M15 tutup dan histori tersedia. Saat
 publikasi, Python meminta bar M15 shift 1 dari terminal demo, mencocokkan
 identitas sumber dan nilai candle dengan histori inferensi, lalu memeriksa ulang

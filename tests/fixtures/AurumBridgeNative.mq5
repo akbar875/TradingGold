@@ -6,7 +6,9 @@ bool ExpectBridge(const string payload,const AurumBridgeContext &context,const s
   {
    AurumBridgeSignal signal;
    const string actual=AurumBridgeParse(payload,context,signal);
-   if(actual==expected && (actual=="BRIDGE_VALID" ? signal.action=="BUY" : signal.action==""))
+   if(actual==expected && (actual=="BRIDGE_VALID" ? signal.action=="BUY" :
+      signal.action=="" && signal.expiry_utc==0 && signal.p_buy==0 && signal.p_sell==0 &&
+      signal.p_wait==0))
       return true;
    PrintFormat("AU021_NATIVE_FAIL | expected=%s | actual=%s",expected,actual);
    return false;
