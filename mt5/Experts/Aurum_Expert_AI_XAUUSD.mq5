@@ -3,7 +3,7 @@
 #property description "Sinyal closed-bar dan eksekusi demo dengan proteksi akun."
 
 #include <Aurum/Status.mqh>
-#include <Aurum/Signals.mqh>
+#include <Aurum/SignalDecision.mqh>
 #include <Aurum/SignalBridge.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
@@ -15,6 +15,9 @@ input bool InpEnableAutoTrade = false;
 input bool InpDemoOnly = true;
 input bool InpRequireLeverage2000 = true;
 input bool InpRequireAI = false;
+input string InpAIModelVersion = "";     // Registry model version (lowercase SHA-256)
+input long InpAIModelExpiryUtc = 0;      // Registry expiry, UTC epoch seconds
+input int InpAISignalTtlSeconds = 120;
 input bool InpRequireNewsFilter = true;
 input int InpActiveSessionStartMinute = 0;
 input int InpActiveSessionEndMinute = 1440;
@@ -87,6 +90,17 @@ string ExecutionStatus;
 string LastExecutionAlert;
 string LastSubmittedSignal;
 string PositionStatus;
+string PanelScope;
+datetime PanelBar;
+datetime PanelExpiry;
+long PanelAiExpiryUtc;
+
+struct AurumAIReading
+  {
+   string status;
+   AurumBridgeSignal prediction;
+   long utc_offset;
+  };
 
 int OnInit()
   {
@@ -200,8 +214,7 @@ int OnInit()
    ExecutionStatus="";
    ProvisionReady=false;
    TerminalCalendar.Invalidate();
-   if((InpEnableAutoTrade || InpProvisionDemoExecutionState ||
-       (InpRequireNewsFilter && !MQLInfoInteger(MQL_TESTER))) && !EventSetTimer(1))
+   if(!EventSetTimer(1))
      {
       Print("EXECUTION_TIMER_UNAVAILABLE");
       return INIT_FAILED;
@@ -262,10 +275,86 @@ datetime ReadEntryMarketSafety(const string scope,const bool snapshot_ready,cons
    return now;
   }
 
-string SignalReasons(const AurumSignalResult &result)
+void ReadEntryAI(const string scope,const bool snapshot_ready,const AurumIndicatorSnapshot &snapshot,
+                 const MqlTick &quote,AurumAIReading &reading)
+  {
+   AurumBridgeReset(reading.prediction);
+   reading.utc_offset=0;
+   reading.status="ML_NOT_CONFIGURED";
+   if(InpAIModelVersion=="")
+      return;
+   reading.status="ML_TESTER_UNAVAILABLE";
+   if(MQLInfoInteger(MQL_TESTER))
+      return;
+   reading.status="ML_POLICY_INVALID";
+   if(!AurumBridgeModelVersion(InpAIModelVersion) || InpAIModelExpiryUtc<=0 ||
+      InpAISignalTtlSeconds<=0 || InpAISignalTtlSeconds>AURUM_BRIDGE_BAR_SECONDS)
+      return;
+
+   AurumBridgeContext context;
+   const long login=AccountInfoInteger(ACCOUNT_LOGIN);
+   context.account_login=IntegerToString(login);
+   context.server=AccountInfoString(ACCOUNT_SERVER);
+   context.symbol=_Symbol;
+   context.now_utc=(long)TimeGMT();
+   context.model_version=InpAIModelVersion;
+   context.model_expiry_utc=InpAIModelExpiryUtc;
+   context.ttl_seconds=InpAISignalTtlSeconds;
+   reading.status="ML_CONTEXT_INVALID";
+   if(!snapshot_ready || !TerminalInfoInteger(TERMINAL_CONNECTED) || scope=="" ||
+      AurumSignalScope(login,context.server,_Symbol)!=scope ||
+      !AurumSignalUtc((long)TimeTradeServer(),context.now_utc,(long)quote.time,(long)snapshot.m15_open,
+                      (long)snapshot.decision_time,InpPlanMaxQuoteAgeSeconds,
+                      context.bar_open_utc,reading.utc_offset))
+      return;
+   if(context.now_utc>=context.model_expiry_utc)
+     {
+      reading.status="ML_MODEL_EXPIRED";
+      return;
+     }
+   reading.status=AurumBridgeRead(context,reading.prediction);
+   if(reading.status!="BRIDGE_VALID")
+      return;
+
+   const long now_utc=(long)TimeGMT();
+   long bar_utc,offset;
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)!=scope ||
+      iTime(_Symbol,PERIOD_M15,1)!=snapshot.m15_open || iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
+      now_utc<context.now_utc ||
+      !AurumSignalUtc((long)TimeTradeServer(),now_utc,(long)quote.time,(long)snapshot.m15_open,
+                      (long)snapshot.decision_time,InpPlanMaxQuoteAgeSeconds,bar_utc,offset) ||
+      bar_utc!=context.bar_open_utc || offset!=reading.utc_offset)
+      reading.status="ML_CONTEXT_INVALID";
+   else if(now_utc>=reading.prediction.expiry_utc)
+      reading.status="BRIDGE_STALE";
+   if(reading.status!="BRIDGE_VALID")
+      AurumBridgeReset(reading.prediction);
+  }
+
+void ApplyEntryAI(const AurumAIReading &ai,AurumSignalResult &signal)
+  {
+   const string block=AurumAIBlock(InpRequireAI,ai.status,ai.prediction.action,signal);
+   if(block!="")
+      AurumAddSignalReason(signal,block);
+  }
+
+string SignalAIText(const AurumAIReading &reading)
+  {
+   if(reading.status!="BRIDGE_VALID")
+      return (InpRequireAI ? "AI REQUIRED | " : "RULES_ONLY | ")+reading.status;
+   return StringFormat("RULES+ML | %s | p_buy %.6f | p_sell %.6f | p_wait %.6f\nModel %s | expires %s UTC",
+                       reading.prediction.action,reading.prediction.p_buy,reading.prediction.p_sell,
+                       reading.prediction.p_wait,InpAIModelVersion,
+                       TimeToString((datetime)reading.prediction.expiry_utc,TIME_DATE|TIME_SECONDS));
+  }
+
+string SignalReasons(const string action,const AurumSignalResult &result)
   {
    const string mode=InpSignalOnly ? "SIGNAL ONLY" : "DEMO AUTO";
-   string text=result.reason_count>0 ? "WAIT | "+result.reasons[0]+" | "+mode : mode;
+   string text=action+" | "+mode;
+   if(result.reason_count>0)
+      text+=" | "+result.reasons[0];
    if(result.reason_count>1)
      {
       text+=" | Additional: ";
@@ -350,11 +439,13 @@ string PositionSizeText(const AurumSizingStatus status,const AurumPositionSize &
                        DoubleToString(size.adverse_entry,_Digits));
   }
 
-void RecordSignalDiagnostic(const string scope,AurumSignalResult &result,const string plan_text)
+void RecordSignalDiagnostic(const string scope,const AurumSignalResult &result,const string action,
+                            const string plan_text)
   {
-   if(AurumClaimSignalDiagnostic(scope,(bool)MQLInfoInteger(MQL_TESTER),SetupClaimPath,LastSetupClaim,result))
+   AurumSignalResult diagnostic=result;
+   if(AurumClaimSignalDiagnostic(scope,(bool)MQLInfoInteger(MQL_TESTER),SetupClaimPath,LastSetupClaim,diagnostic))
       Print("SETUP_CONFIRMED | ",_Symbol," | ",TimeToString(result.candidate.bar_time,TIME_DATE|TIME_MINUTES),
-            " (server) | ",SignalReasons(result)," | ",SignalCandidate(result," | ")," | ",plan_text);
+            " (server) | ",SignalReasons(action,result)," | ",SignalCandidate(result," | ")," | ",plan_text);
   }
 
 bool ExecutionContextMatches(const string account,const string scope,const AurumIndicatorSnapshot &snapshot,
@@ -395,8 +486,11 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    ReadEntryMarketSafety(scope,true,snapshot,quote,market);
    AurumSignalResult signal;
    AurumEvaluateSignal(indicator_status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
-                        InpRequireNewsFilter,InpRequireAI,signal,true,
+                        InpRequireNewsFilter,signal,
                         market.news,market.session_reason,market.spread_reason);
+   AurumAIReading ai;
+   ReadEntryAI(scope,true,snapshot,quote,ai);
+   ApplyEntryAI(ai,signal);
    if(signal.reason_count!=0)
       return signal.reasons[0];
    if(signal.signal_id!=AurumExecutionSignalId(candidate.signal))
@@ -444,15 +538,28 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
       return "EXECUTION_STATE_UNAVAILABLE";
    // A crash here leaves a durable reservation. Unknown outcomes always block further sends.
    string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
+   datetime market_time=0;
    if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
       final_block="EXECUTION_BUDGET_CHANGED";
    if(final_block=="")
      {
-      const datetime market_time=ReadEntryMarketSafety(scope,true,snapshot,quote,market);
+      market_time=ReadEntryMarketSafety(scope,true,snapshot,quote,market);
       final_block=AurumMarketEntryBlock(market,InpRequireNewsFilter);
       if(final_block=="" && (!ExecutionContextMatches(account,scope,snapshot,quote,plan) ||
                             TimeTradeServer()!=market_time))
          final_block="EXECUTION_CONTEXT_CHANGED";
+     }
+   if(final_block=="")
+     {
+      AurumAIReading latest_ai;
+      ReadEntryAI(scope,true,snapshot,quote,latest_ai);
+      final_block=AurumRecheckAI(InpRequireAI,ai.status,latest_ai.status,latest_ai.prediction.action,signal);
+      if(final_block=="" && (!ExecutionContextMatches(account,scope,snapshot,quote,plan) ||
+                            TimeTradeServer()!=market_time))
+         final_block="EXECUTION_CONTEXT_CHANGED";
+      if(final_block=="" && latest_ai.status=="BRIDGE_VALID" &&
+         (latest_ai.utc_offset!=ai.utc_offset || TimeGMT()>=latest_ai.prediction.expiry_utc))
+         final_block=latest_ai.utc_offset!=ai.utc_offset ? "ML_CONTEXT_CHANGED" : "BRIDGE_STALE";
      }
    if(final_block!="")
      {
@@ -686,10 +793,37 @@ void CheckDemoTick(const string scope,const AurumSignalResult &signal,const bool
    RecordExecutionAlert(ExecutionStatus);
   }
 
+string ChartHeader()
+  {
+   return StringFormat("Aurum v3 foundation\nSymbol: %s | Leverage aktual: 1:%I64d\n",
+                       _Symbol,AccountInfoInteger(ACCOUNT_LEVERAGE));
+  }
+
+void ExpireChartSignal()
+  {
+   if(PanelExpiry<=0)
+      return;
+   string reason="";
+   if(!MQLInfoInteger(MQL_TESTER) && !TerminalInfoInteger(TERMINAL_CONNECTED))
+      reason="MT5_DISCONNECTED";
+   else if(PanelScope!=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol) ||
+           iTime(_Symbol,PERIOD_M15,0)!=PanelBar)
+      reason="SIGNAL_CONTEXT_CHANGED";
+   else if(PanelAiExpiryUtc>0 && TimeGMT()>=PanelAiExpiryUtc)
+      reason="BRIDGE_STALE";
+   else if(TimeTradeServer()<=0 || TimeTradeServer()>=PanelExpiry)
+      reason="PLAN_EXPIRED";
+   if(reason!="")
+     {
+      PanelExpiry=0;
+      Comment(ChartHeader(),"WAIT | ",reason);
+     }
+  }
+
 void OnTick()
   {
-   string header=StringFormat("Aurum v3 foundation\nSymbol: %s | Leverage aktual: 1:%I64d\n",
-                             _Symbol,AccountInfoInteger(ACCOUNT_LEVERAGE));
+   PanelExpiry=0;
+   const string header=ChartHeader();
    const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
    AurumAccountRiskResult account_risk;
    AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,account_risk);
@@ -727,13 +861,17 @@ void OnTick()
    AurumMarketSafety market;
    ReadEntryMarketSafety(scope,status==INDICATORS_READY,snapshot,quote,market);
    AurumEvaluateSignal(status,snapshot,RegimeSettings,regime,setup_status,setup,scope,
-                        InpRequireNewsFilter,InpRequireAI,signal,InpEnableAutoTrade,
+                        InpRequireNewsFilter,signal,
                         market.news,market.session_reason,market.spread_reason);
+   AurumAIReading ai;
    if(status!=INDICATORS_READY)
      {
+      ReadEntryAI(scope,false,snapshot,quote,ai);
+      ApplyEntryAI(ai,signal);
       CheckDemoTick(scope,signal,false);
       AurumAddAccountRiskBlocks(account_risk,signal);
-      Comment(header,SignalReasons(signal),regime_line,PositionStatus=="" ? "" : "\n"+PositionStatus);
+      Comment(header,SignalReasons("WAIT",signal),"\n",SignalAIText(ai),regime_line,
+              PositionStatus=="" ? "" : "\n"+PositionStatus);
       return;
      }
    AurumTradePlan plan;
@@ -743,6 +881,7 @@ void OnTick()
    ZeroMemory(size);
    const AurumSizingStatus sizing_status=plan_status==PLAN_VALID
                                        ? ReadPositionSize(signal,plan,size) : SIZING_NOT_EVALUATED;
+   ReadEntryAI(scope,true,snapshot,quote,ai);
    if(AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)!=scope ||
       iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
       (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
@@ -751,36 +890,40 @@ void OnTick()
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       return;
      }
+   ApplyEntryAI(ai,signal);
    if(plan_status!=PLAN_VALID && plan_status!=PLAN_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(plan_status));
    if(sizing_status!=SIZING_VALID && sizing_status!=SIZING_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(sizing_status));
    AurumAddAccountRiskBlocks(account_risk,signal);
-   if(InpEnableAutoTrade)
-     {
-      const bool eligible=signal.reason_count==0 && plan_status==PLAN_VALID && sizing_status==SIZING_VALID;
-      CheckDemoTick(scope,signal,eligible);
-      if(ExecutionStatus!="")
-         AurumAddSignalReason(signal,ExecutionStatus);
-      if(signal.reason_count==0)
-         AurumAddSignalReason(signal,"EXECUTION_WAIT");
-     }
-   if(InpProvisionDemoExecutionState && ExecutionStatus!="")
-      AurumAddSignalBlock(signal,ExecutionStatus);
 
+   const string action=AurumDecisionAction(signal,plan_status==PLAN_VALID,sizing_status==SIZING_VALID);
+   if(InpEnableAutoTrade)
+      CheckDemoTick(scope,signal,action!="WAIT");
+   if(action!="WAIT")
+     {
+      PanelScope=scope;
+      PanelBar=snapshot.decision_time;
+      PanelExpiry=plan.expires_at;
+      PanelAiExpiryUtc=ai.status=="BRIDGE_VALID" ? ai.prediction.expiry_utc : 0;
+      const datetime model_expiry_server=(datetime)(PanelAiExpiryUtc+ai.utc_offset);
+      if(PanelAiExpiryUtc>0 && model_expiry_server<PanelExpiry)
+         PanelExpiry=model_expiry_server;
+     }
+
+   const string expiry=PanelExpiry>0 ?
+                       "\nSignal valid until (server): "+TimeToString(PanelExpiry,TIME_DATE|TIME_SECONDS) : "";
    const string candidate=SignalCandidate(signal,"\n");
    const string plan_text=TradePlanText(signal,plan_status,plan);
    const string size_text=PositionSizeText(sizing_status,size);
-   if(InpSignalOnly)
-      RecordSignalDiagnostic(scope,signal,plan_text+(size_text=="" ? "" : " | "+size_text));
-   else
-     {
-      AurumSignalResult diagnostic=signal;
-      RecordSignalDiagnostic(scope,diagnostic,plan_text+(size_text=="" ? "" : " | "+size_text));
-     }
-   Comment(header,SignalReasons(signal),regime_line,candidate=="" ? "" : "\n"+candidate,
+   RecordSignalDiagnostic(scope,signal,action,plan_text+(size_text=="" ? "" : " | "+size_text));
+   Comment(header,SignalReasons(action,signal),expiry,"\n",SignalAIText(ai),regime_line,
+           "\nDecision M15 (server): ",TimeToString(snapshot.decision_time,TIME_DATE|TIME_SECONDS),
            plan_text=="" ? "" : "\n"+plan_text,
-           size_text=="" ? "" : "\n"+size_text,PositionStatus=="" ? "" : "\n"+PositionStatus,
+           size_text=="" ? "" : "\n"+size_text,
+           ExecutionStatus=="" ? "" : "\nExecution: "+ExecutionStatus,
+           PositionStatus=="" ? "" : "\n"+PositionStatus,
+           candidate=="" ? "" : "\n"+candidate,
            "\nBar open (waktu server) M15 ",TimeToString(snapshot.m15_open,TIME_DATE|TIME_MINUTES),
            " | H1 ",TimeToString(snapshot.h1_open,TIME_DATE|TIME_MINUTES),
            " | H4 ",TimeToString(snapshot.h4_open,TIME_DATE|TIME_MINUTES),
@@ -794,6 +937,7 @@ void OnTick()
            "\nATR baseline: ",DoubleToString(snapshot.prior_atr_mean,8),
            " | Spread: ",DoubleToString(snapshot.spread_price,8),
            " | Range: ",DoubleToString(snapshot.range_price,8));
+   ExpireChartSignal();
   }
 
 void OnTrade()
@@ -822,6 +966,7 @@ void OnTradeTransaction(const MqlTradeTransaction &transaction,const MqlTradeReq
 
 void OnTimer()
   {
+   ExpireChartSignal();
    const bool refresh_calendar=InpRequireNewsFilter && !MQLInfoInteger(MQL_TESTER);
    if(refresh_calendar && !InpEmergencyKillSwitch)
      {
@@ -838,8 +983,6 @@ void OnTimer()
         {
          Print("DEMO_EXECUTION | EXECUTION_STATE_READY");
          ProvisionReady=true;
-         if(!refresh_calendar)
-            EventKillTimer();
         }
       return;
      }

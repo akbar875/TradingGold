@@ -36,13 +36,20 @@ def test_ea_only_submits_through_the_demo_adapters():
             assert calls == adapters.get(path, []), path
 
 
-def test_demo_entry_revalidates_market_after_reservation_and_settles_before_submit():
+def test_demo_entry_revalidates_market_and_ai_after_reservation_before_submit():
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
     entry = source.split("string TryDemoEntry", 1)[1].split("bool ManageChartPositions", 1)[0]
     final_check = entry.split("candidate.phase=EXEC_RESERVED;", 1)[1]
     before_submit = final_check.split("AurumSubmitDemoRequest(", 1)[0]
     assert before_submit.index("ReadEntryMarketSafety(") < before_submit.index(
         "AurumMarketEntryBlock("
+    )
+    assert (
+        before_submit.index("AurumMarketEntryBlock(")
+        < before_submit.index("ReadEntryAI(")
+        < before_submit.index("AurumRecheckAI(")
+        < before_submit.index("latest_ai.prediction.expiry_utc")
+        < before_submit.index('if(final_block!="")')
     )
     cancellation = before_submit.split('if(final_block!="")', 1)[1]
     assert "candidate.phase=EXEC_SETTLED;" in cancellation
@@ -66,6 +73,8 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpSignalOnly") == "true", path
         assert settings.get("InpDemoOnly") == "true", path
         assert settings.get("InpRequireNewsFilter") == "true", path
+        assert settings.get("InpAIModelVersion") == "", path
+        assert settings.get("InpAIModelExpiryUtc") == "0", path
         assert settings.get("InpTesterNewsFixture") == "false", path
         assert settings.get("InpExecutionDeviationPoints") == "0", path
         assert settings.get("InpProvisionDemoExecutionState") == "false", path
@@ -79,6 +88,7 @@ def test_shared_python_mql_defaults_match():
         "InpEnableAutoTrade": config.auto_trade,
         "InpDemoOnly": config.demo_only,
         "InpRequireAI": config.require_ai,
+        "InpAISignalTtlSeconds": config.signal_ttl_seconds,
         "InpRequireLeverage2000": config.require_leverage_2000,
         "InpRequireNewsFilter": config.require_news_filter,
         "InpActiveSessionStartMinute": config.active_session_start_minute,

@@ -476,6 +476,28 @@ Validasi dengan data broker demo **NOT RUN**. Fixture native berjalan tanpa
 login broker, dengan algo trading nonaktif. Penggabungan AI gate dan panel ada
 di AU-022.
 
+## AU-022 — keputusan AI dan panel chart
+
+[PR #54](https://github.com/akbar875/TradingGold/pull/54) menghubungkan
+kandidat teknikal AU-010 dan bridge AU-021 ke panel serta jalur demo EA.
+Runner offline Windows lulus 323 tes, Ruff, mypy, doctor offline, dan
+ambang coverage safety. Fixture terminal stub memeriksa keputusan BUY/SELL
+searah, ML WAIT dan arah berlawanan, fallback berlabel saat input AI opsional,
+serta penolakan stale, invalid, mismatch dan gate teknikal atau risiko lain.
+Fixture juga menguji offset UTC positif/negatif, gap bar, quote stale dan
+expiry sebelum submit. Regresi jurnal mencakup restart, ownership dan retcode.
+
+Compile EA di MetaEditor menghasilkan **0 errors, 0 warnings** dan EX5 baru
+(`COMPILE_VERIFIED`, run `9fa413d21e644525a165876c4407687c`).
+Fixture `AurumBridgeNative.mq5` menghasilkan `AU022_NATIVE_PASS` pada chart
+sintetis AURUMTEST di terminal portable. Fixture memakai payload CSV sintetis
+untuk BUY, SELL, WAIT, disagree, expiry, dan pemeriksaan konversi M15 ke UTC.
+Terminal tidak memakai login broker dan pengiriman order dinonaktifkan.
+
+Panel EA interaktif, Strategy Tester dan broker demo **NOT RUN**. Uji native
+menjalankan script fixture offline. Pemetaan waktu pada feed broker nyata
+dan pengiriman order demo masih memerlukan sesi broker pengujian terpisah.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

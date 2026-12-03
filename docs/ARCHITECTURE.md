@@ -35,6 +35,10 @@ timer. Evaluasi entry membaca sesi broker dan spread tick yang dibandingkan
 dengan ATR historis. Jalur demo mengulang pemeriksaan market safety setelah
 reservasi, tepat sebelum submit. Strategy Tester dapat memakai fixture kalender
 sintetis melalui evaluator yang sama.
+EA menggabungkan kandidat teknikal dengan hasil bridge AU-021 melalui
+`SignalDecision.mqh`. Keputusan chart memerlukan rencana dan sizing valid.
+Jalur demo membaca ulang prediksi setelah reservasi dan membatalkan entry
+jika gate berubah. Timer menangani expiry panel tanpa mengirim order.
 Dashboard menampilkan empty states.
 Modul fitur Python menerima histori M15/H1/H4 berprovenance dan membentuk
 baris fitur historis berversi pada setiap penutupan M15.
@@ -55,10 +59,11 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | labels.py | Triple-barrier M15, mask horizon/data invalid, metadata untuk purge | AU-018 |
 | research_input.py, walk_forward.py, train.py | Manifest offline, purge/embargo, RF deterministik, perbandingan dan laporan OOS | AU-019, histori broker belum diverifikasi |
 | model_quality.py, model_registry.py, predict.py | Kalibrasi OOS, registry JSON berversi, quality/expiry/drift gate dan inferensi closed-bar | AU-020, jalur offline read-only |
-| bridge.py, SignalBridge.mqh | Publikasi CSV atomik dan validasi integritas, TTL, model, akun, server, simbol, dan candle | AU-021, integrasi AI gate pada AU-022 |
+| bridge.py, SignalBridge.mqh | Publikasi CSV atomik dan validasi integritas, TTL, model, akun, server, simbol, dan candle | AU-021 |
+| SignalDecision.mqh, EA | Pemetaan M15 ke UTC, persetujuan AI, fallback rules-only, keputusan chart dan revalidasi demo | AU-022 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
-| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016. Integrasi AI mengikuti AU-022. |
+| mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016 |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong

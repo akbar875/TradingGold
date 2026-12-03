@@ -172,8 +172,7 @@ bool AurumScoreCandidate(const AurumIndicatorSnapshot &snapshot,const AurumRegim
 void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const AurumIndicatorSnapshot &snapshot,
                          const AurumRegimeSettings &settings,const AurumRegimeResult &regime,
                          const AurumIndicatorStatus setup_status,const AurumSetupResult &setup,
-                         const string scope,const bool require_news,const bool require_ai,
-                         AurumSignalResult &result,const bool execution_enabled=false,
+                         const string scope,const bool require_news,AurumSignalResult &result,
                          const AurumNewsStatus news=AURUM_NEWS_UNKNOWN,
                          const string session_reason="",const string spread_reason="")
   {
@@ -232,10 +231,6 @@ void AurumEvaluateSignal(const AurumIndicatorStatus indicator_status,const Aurum
             AurumAddSignalReason(result,"SIGNAL_CANDIDATE_INVALID");
         }
      }
-   if(require_ai)
-      AurumAddSignalReason(result,"AI_UNAVAILABLE");
-   if(result.reason_count==0 && !execution_enabled)
-      AurumAddSignalReason(result,"SIGNAL_ONLY_MODE");
   }
 
 bool AurumClaimSignalDiagnostic(const string scope,const bool tester,string &current_path,
