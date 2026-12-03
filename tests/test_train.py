@@ -1,0 +1,168 @@
+import json
+from hashlib import sha256
+
+import pytest
+
+from aurum.cli import main
+
+START = 14400 * 100
+HISTORY_BARS = 220
+
+
+def manifest():
+    def bar(time, high=100.5, low=99.5):
+        return dict(time=time, open=100, high=high, low=low, close=100, tick_volume=20, spread=3)
+
+    def frame(name, bars):
+        return {
+            "status": "READY",
+            "source": {"provider": "synthetic", "server": "fixture"},
+            "symbol": "XAUUSD",
+            "point": 0.01,
+            "timeframe": name,
+            "bars": bars,
+        }
+
+    return {
+        "schema_version": "1.0",
+        "as_of_utc": START + 900 * HISTORY_BARS,
+        "history": {
+            "M15": frame(
+                "M15",
+                [
+                    bar(
+                        START + 900 * index,
+                        high=103 if index % 12 == 3 else 100.5,
+                        low=97 if index % 12 == 9 else 99.5,
+                    )
+                    for index in range(HISTORY_BARS)
+                ],
+            ),
+            "H1": frame("H1", [bar(START + index * 3600) for index in range(-60, 55)]),
+            "H4": frame("H4", [bar(START + index * 14400) for index in range(-60, 14)]),
+        },
+        "rules_replay": {
+            "source": "synthetic fixture",
+            "provider": "synthetic",
+            "server": "fixture",
+            "symbol": "XAUUSD",
+            "actions": [
+                {
+                    "decision_utc": START + (index + 1) * 900,
+                    "action": ("BUY", "SELL", "WAIT")[index % 3],
+                }
+                for index in range(HISTORY_BARS)
+            ],
+        },
+        "cost_assumptions": {
+            "slippage_points_per_side": 0,
+            "commission_round_trip_per_lot": 0,
+            "currency": "USD",
+        },
+    }
+
+
+@pytest.fixture
+def run_research(tmp_path, capsys, monkeypatch):
+    data_path = tmp_path / "dataset.json"
+    config = tmp_path / "config.yaml"
+    config.write_text("label_horizon_bars: 2\n", encoding="utf-8")
+
+    def forbid_broker(*args, **kwargs):
+        pytest.fail("Offline research reached the MT5 adapter")
+
+    monkeypatch.setattr("aurum.cli.diagnose", forbid_broker)
+    monkeypatch.setattr("aurum.cli.fetch_history", forbid_broker)
+
+    def run(data, command="train"):
+        text = data if isinstance(data, str) else json.dumps(data)
+        data_path.write_text(text, encoding="utf-8")
+        args = [
+            command,
+            "--dataset",
+            str(data_path),
+            "--config",
+            str(config),
+            "--folds",
+            "2",
+            "--validation-bars",
+            "36",
+            "--holdout-bars",
+            "40",
+            "--embargo-bars",
+            "1",
+        ]
+        exit_code = main(args)
+        return exit_code, json.loads(capsys.readouterr().out)
+
+    return run
+
+
+def test_training_report_and_holdout_are_reproducible_and_purged(run_research):
+    dataset = manifest()
+    exit_code, result = run_research(dataset)
+    assert exit_code == 0, result
+    assert (result["status"], result["action"], result["execution_available"]) == (
+        "EVALUATED",
+        "WAIT",
+        False,
+    )
+    assert result["dataset_sha256"] == sha256(json.dumps(dataset).encode()).hexdigest()
+    assert run_research(dataset, "evaluate") == (0, result)
+    report = result["report"]
+    assert report["parameters"]["random_state"] == 42
+    assert report["class_order"] == ["BUY", "SELL", "WAIT"]
+    assert report["eligible_labeled_rows"] == 155
+    assert report["label_balance"]["WAIT"] > 0
+    for split in [*report["folds"], report["holdout"]]:
+        assert split["train_purged_rows"] == 1
+        assert split["train_max_horizon_end_utc"] < split["evaluation_start_utc"]
+        assert split["data_coverage"] == split["evaluation_rows"] / split["evaluation_bars"]
+        assert split["evaluation_boundary_rows"] == (0 if split["name"] == "holdout" else 2)
+        assert set(split["comparisons"]) == {"rules_only", "ml_only", "rules_plus_ml", "wait"}
+        for comparison in split["comparisons"].values():
+            assert sum(map(sum, comparison["confusion_matrix"])) == split["evaluation_rows"]
+        assert split["comparisons"]["wait"]["directional_coverage"] == 0
+        assert 0 <= split["comparisons"]["ml_only"]["multiclass_brier"] <= 2
+
+    # Mutate only holdout observations and replay. Development cannot see those labels.
+    for bar in dataset["history"]["M15"]["bars"][180:]:
+        bar["high"], bar["low"] = 200 - bar["low"], 200 - bar["high"]
+    for row in dataset["rules_replay"]["actions"][180:]:
+        row["action"] = "WAIT"
+    exit_code, mutated = run_research(dataset)
+    assert exit_code == 0, mutated
+    new_report = mutated["report"]
+    assert new_report["parameters"] == report["parameters"]
+    assert new_report["folds"] == report["folds"]
+    assert new_report["holdout"]["train_label_balance"] == report["holdout"]["train_label_balance"]
+    assert new_report["holdout"]["comparisons"] != report["holdout"]["comparisons"]
+
+
+@pytest.mark.parametrize(
+    "failure", ["missing_rules", "single_class", "wrong_source", "wrong_replay", "duplicate"]
+)
+def test_invalid_inputs_have_no_metrics_or_success(run_research, failure):
+    dataset = manifest()
+    if failure == "missing_rules":
+        del dataset["rules_replay"]["actions"][110]
+        reason = "RULES_REPLAY_INCOMPLETE"
+    elif failure == "single_class":
+        for bar in dataset["history"]["M15"]["bars"][:108]:
+            bar["high"], bar["low"] = 100.5, 99.5
+        reason = "TRAIN_CLASSES_INSUFFICIENT"
+    elif failure == "wrong_source":
+        dataset["history"]["H1"]["source"]["server"] = "other"
+        reason = "FEATURE_SOURCE_MISMATCH"
+    elif failure == "wrong_replay":
+        dataset["rules_replay"]["server"] = "other"
+        reason = "RULES_REPLAY_SOURCE_MISMATCH"
+    else:
+        dataset = '{"schema_version":"1.0","schema_version":"2.0"}'
+        reason = "RESEARCH_JSON_DUPLICATE_KEY"
+    exit_code, result = run_research(dataset)
+    assert exit_code == 1
+    assert result["status"] == "NOT_READY"
+    assert result["reason_code"].startswith(reason)
+    assert "report" not in result
+    assert result["action"] == "WAIT" and result["execution_available"] is False

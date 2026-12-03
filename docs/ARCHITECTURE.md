@@ -40,6 +40,8 @@ Modul fitur Python menerima histori M15/H1/H4 berprovenance dan membentuk
 baris fitur historis berversi pada setiap penutupan M15.
 Labeler offline memakai snapshot histori yang sama dan mengembalikan target
 training serta timestamp horizon di luar vektor fitur.
+Jalur riset `train`/`evaluate` memuat manifest lokal, melatih Random Forest per
+fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 
 ## Kontrak dan peta pengembangan
 
@@ -51,7 +53,7 @@ training serta timestamp horizon di luar vektor fitur.
 | data_quality.py | Validasi OHLCV/spread, overlap, outlier, gap sesi UTC, snapshot closed-bar kausal | AU-006, fondasi |
 | features.py | 27 fitur dari M15/H1/H4 tertutup, schema berversi, reason code | AU-017, terverifikasi offline |
 | labels.py | Triple-barrier M15, mask horizon/data invalid, metadata untuk purge | AU-018 |
-| walk_forward.py, train.py | Purge/embargo, RF deterministik, laporan OOS | Direncanakan AU-019 |
+| research_input.py, walk_forward.py, train.py | Manifest offline, purge/embargo, RF deterministik, perbandingan dan laporan OOS | AU-019, histori broker belum diverifikasi |
 | model_registry.py, predict.py | Metadata/schema/expiry/quality gate, inference | Direncanakan AU-020 |
 | bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |

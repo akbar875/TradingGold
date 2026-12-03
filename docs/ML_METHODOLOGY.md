@@ -1,6 +1,6 @@
 # Metodologi ML
 
-Scaffold belum melatih model v3. Baseline aurum_ai.py tetap terpisah untuk audit.
+Training v3 tersedia untuk riset offline. Baseline `aurum_ai.py` tersimpan untuk audit.
 
 ## Kontrak fitur AU-017
 
@@ -83,13 +83,66 @@ bila tersedia, termasuk pada baris dengan jendela invalid. Untuk AU-019,
 pertahankan batas ini saat memfilter target dan gunakan untuk purge kronologis.
 Target dan timestamp masa depan dikhususkan untuk data training.
 
-## Training dan registry
+## Training dan evaluasi AU-019
 
-RandomForest seed 42, chronological walk-forward dengan purge minimal horizon,
-embargo yang eksplisit dan holdout final terpisah dari tuning.
+Pasang extra `ml` dengan `pip install -e ".[ml]"`. Dari root repo, gunakan
+manifest JSON lokal di `data/` dan simpan laporan di `reports/` jika diperlukan.
 
-Artifact wajib punya schema fitur/hash dataset/config, broker, rentang waktu,
-model version, metrics, expiry dan quality. Metrik klasifikasi bukan profitabilitas
-atau win rate trading. Tidak ada angka akurasi nyata yang dilaporkan pada scaffold.
-Pemilihan model/threshold dan ablation biaya dilakukan pada data yang sumbernya
-tercatat; fixture sintetis hanya untuk tes. Joblib pihak asing tidak boleh dimuat.
+```powershell
+python -m aurum.cli train --dataset data/research.json --symbol XAUUSDm
+python -m aurum.cli evaluate --dataset data/research.json --symbol XAUUSDm
+```
+
+Kedua perintah menjalankan protokol fit dan evaluasi yang sama, mencetak JSON ke
+stdout, dan menyelesaikan training dalam memori. Restart menjalankan fit ulang.
+Status `EVALUATED` menandakan laporan lengkap, termasuk empat pembanding pada
+setiap fold. Input yang ditolak menghasilkan `NOT_READY` dan exit 1. Output CLI
+selalu menggunakan `WAIT` untuk jalur riset dan `execution_available=false`.
+
+Manifest `schema_version: "1.0"` memakai key berikut.
+
+| Key | Nilai |
+|---|---|
+| `as_of_utc` | Epoch detik UTC saat snapshot terakhir yang boleh dipakai |
+| `history` | Objek dengan key `M15`, `H1`, `H4`. Setiap value adalah objek JSON lengkap `fetch-data` berstatus `READY`, dari provider, server, simbol, dan point yang sama |
+| `rules_replay` | Objek dengan `source` berupa deskripsi/versi aturan, `provider`, `server`, `symbol` sesuai histori, serta `actions` berupa array objek `{"decision_utc": <epoch-tutup-M15>, "action": "BUY" \| "SELL" \| "WAIT"}` |
+| `cost_assumptions` | Objek dengan `slippage_points_per_side`, `commission_round_trip_per_lot`, dan `currency`. Angka harus nonnegatif dan finite |
+
+Sediakan replay dari aturan teknikal yang dibekukan dan memakai data yang sudah
+tersedia pada waktu keputusan. Setiap decision yang dinilai harus memiliki row
+replay eksplisit, termasuk ketika aturan memilih `WAIT`. Pipeline memvalidasi
+provenance deklaratif, timestamp dan cakupan replay. Pembuatan replay dan parity
+aturan terhadap EA berada di luar jalur ini. Simbol default diambil dari config,
+atau dapat dioverride dengan `--symbol` menggunakan suffix broker yang persis.
+
+Default memakai tiga fold, 256 bar M15 tertutup per fold, 256 bar di final holdout,
+dan embargo sebanyak horizon label efektif. Opsi CLI `--folds`, `--validation-bars`,
+`--holdout-bars`, dan `--embargo-bars` menerima bilangan bulat positif. Ukuran
+window berlaku pada timeline candle sebelum masking. Untuk setiap split dengan
+training expanding, embargo mengeluarkan N keputusan tepat sebelum evaluasi.
+Purge mengeluarkan label training yang `horizon_end_utc`-nya mencapai atau
+melampaui keputusan evaluasi pertama. Label validasi yang menyentuh awal window
+berikutnya juga dikeluarkan, termasuk saat window tersebut adalah final holdout.
+Gap sesi menggunakan timestamp akhir aktual AU-018. Bar ambigu tetap `WAIT`.
+Bar dengan fitur atau label invalid dikeluarkan dan dihitung pada laporan.
+
+Random Forest memakai parameter tetap dan `random_seed` dari settings (default
+42). Training setiap split membutuhkan ketiga kelas. Final holdout dicadangkan
+sejak awal dan dievaluasi dengan model yang dilatih pada data pengembangan yang
+lolos purge dan embargo. Protokol ini memakai argmax dengan urutan kelas tetap
+BUY, SELL, WAIT untuk tie. Tidak ada pencarian hyperparameter atau threshold.
+
+Laporan mencatat identitas data, hash input dan settings, versi scikit-learn,
+rentang dan jumlah bar, distribusi label, split, alasan masking, dan asumsi biaya.
+Confusion matrix memakai baris kelas aktual dan kolom kelas prediksi, keduanya
+berurutan BUY, SELL, WAIT. Precision dan recall tak terdefinisi dilaporkan `null`.
+Balanced accuracy merata atas recall kelas yang hadir. `data_coverage` adalah
+bar yang dinilai dibagi semua bar pada window. `directional_coverage` adalah
+prediksi BUY/SELL dibagi bar yang dinilai. Multiclass Brier adalah rata-rata
+jumlah kuadrat galat probabilitas untuk ketiga kelas.
+
+Pembanding `rules_only` memakai replay, `ml_only` memakai argmax Random Forest,
+`rules_plus_ml` mempertahankan arah yang disepakati dan memilih `WAIT` pada
+ketidaksepakatan, dan `wait` selalu memilih `WAIT`. Biaya dicatat sebagai metadata
+riset. P/L setelah biaya dan swap masuk AU-023. Bukti saat ini memakai histori
+sintetis. Registrasi artifact dan penerapan gate atau kalibrasi model masuk AU-020.
