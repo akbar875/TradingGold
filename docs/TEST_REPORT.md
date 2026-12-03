@@ -434,6 +434,24 @@ Brier multiclass ML-only pada fixture adalah 0,173. Angka tersebut menguji
 laporan klasifikasi dengan pola harga sintetis. MetaEditor, training histori
 broker, replay EA, dan forward demo **NOT RUN**.
 
+## AU-020 — registry dan inferensi offline, 3 Desember 2026
+
+[PR #52](https://github.com/akbar875/TradingGold/pull/52), implementasi
+`4a2a53e`. Tes terfokus registry dan training lulus 22 kasus pada Windows,
+Python 3.12.14, dan scikit-learn 1.9.1. Fixture sintetis menjalankan fit,
+kalibrasi, registrasi JSON, prediksi, retrain, dan penolakan kandidat di
+bawah ambang. Mutasi final holdout mengubah Brier holdout sementara suhu
+dan Brier kalibrasi pengembangan tetap sama. Model hilang, rusak, expired,
+mismatch, drift, dan input stale menghasilkan `WAIT` tanpa probabilitas.
+
+Runner CI `python scripts/test_offline.py` **PASS** di Windows. 268 tes lulus,
+termasuk pemeriksaan hash keenam baseline. Ruff, format, mypy, dan doctor
+offline lulus. Coverage config 98%, CLI 96%, data quality 99%, dan adapter
+MT5 98%. Lihat [check PR #52](https://github.com/akbar875/TradingGold/pull/52/checks).
+
+MetaEditor, training histori broker, serta forward demo **NOT RUN**.
+Integrasi bridge dan keputusan EA dilacak di AU-021 dan AU-022.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

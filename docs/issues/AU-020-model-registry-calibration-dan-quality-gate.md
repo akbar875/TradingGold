@@ -1,11 +1,12 @@
 # [AU-020] Model registry, calibration dan quality gate
 
-- Status: OPEN
+- Status: DONE (registry dan inferensi terverifikasi offline)
 - Priority: P0
 - Epic / label: area:ml, priority:P0, type:feature
 - Dependencies: AU-019
 - Publication: [GitHub #20](https://github.com/akbar875/TradingGold/issues/20)
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- PR/commit: [PR #52](https://github.com/akbar875/TradingGold/pull/52),
+  implementasi `4a2a53e`.
 
 ## Latar belakang
 
@@ -13,29 +14,36 @@ Model tidak aktif bila kedaluwarsa atau kualitas buruk.
 
 ## Scope dan deliverable
 
-Versioned artifact, schema, metrics, expiry, drift, retrain, no untrusted joblib.
-
-File/modul terkait: python/aurum/{features,labels,walk_forward,train,predict,model_registry}.py. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+Kalibrasi dari prediksi walk-forward pengembangan, gate final holdout,
+registry JSON berversi SHA-256, expiry, deteksi drift, retrain manual dan
+pemilihan versi eksplisit. CLI `predict` memeriksa satu candle M15 tertutup
+dan menghasilkan diagnostik lokal. Lihat
+[kontrak AU-020](../ML_METHODOLOGY.md#registry-dan-inferensi-au-020).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi AU-019 dan kontrak histori, model, serta keluaran diagnostik.
+- [x] Implementasikan kalibrasi, registry, prediksi serta reason code fail-closed.
+- [x] Uji fit RF sintetis, parity probabilitas, mutasi holdout, rollback dan penolakan.
+- [x] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
-- [ ] Invalid/missing model => WAIT when RequireAI; no fake confidence.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Model invalid atau hilang memberi `WAIT` tanpa probabilitas pada Python,
+  termasuk saat `require_ai=true`. Validasi transport dan keputusan EA mengikuti
+  AU-021/AU-022.
+- [x] Input invalid memberi `NOT_READY`, exit 1 dan reason code.
+- [x] Suite offline **PASS** dengan 268 tes. MetaEditor, histori broker dan
+  forward demo **NOT RUN**, di luar verifikasi offline ini. Lihat
+  [laporan tes](../TEST_REPORT.md#au-020--registry-dan-inferensi-offline-3-desember-2026).
+- [x] Dokumentasi menjelaskan provenance, data sintetis, dan batas verifikasi.
 
 ## Skenario tes
 
-Future mutation invariance, ambiguous labels, horizon purge, expiry/schema/quality rejection.
+Mutasi final holdout menjaga temperatur dan Brier kalibrasi pengembangan.
+Tes prediksi memeriksa versi hilang, hash rusak, schema dan source mismatch,
+expiry, data stale, drift, probabilitas invalid, serta pemilihan ulang versi.
 
 Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
 Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.

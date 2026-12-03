@@ -23,7 +23,7 @@
 | AU-017 | [Feature engineering kausal Python](issues/AU-017-feature-engineering-kausal-python.md) | P0 | ml | AU-006 | DONE (offline) |
 | AU-018 | [Triple-barrier labels dan ambiguitas intrabar](issues/AU-018-triple-barrier-labels-dan-ambiguitas-intrabar.md) | P0 | ml | AU-017 | DONE (offline) |
 | AU-019 | [Purged walk-forward training, metrics dan baseline](issues/AU-019-purged-walk-forward-training-metrics-dan-baseline.md) | P0 | ml | AU-018 | DONE (offline) |
-| AU-020 | [Model registry, calibration dan quality gate](issues/AU-020-model-registry-calibration-dan-quality-gate.md) | P0 | ml | AU-019 | OPEN |
+| AU-020 | [Model registry, calibration dan quality gate](issues/AU-020-model-registry-calibration-dan-quality-gate.md) | P0 | ml | AU-019 | DONE (offline) |
 | AU-021 | [Atomic file bridge Python-MQL5 dengan schema ketat](issues/AU-021-atomic-file-bridge-python-mql5-dengan-schema-ketat.md) | P0 | infra | AU-020 | OPEN |
 | AU-022 | [Integrasi AI gate, rules-only fallback dan panel chart MT5](issues/AU-022-integrasi-ai-gate-rules-only-fallback-dan-panel-chart-mt5.md) | P0 | mql5 | AU-010, AU-021 | OPEN |
 | AU-023 | [Backtest Python cost-aware dan trade journal](issues/AU-023-backtest-python-cost-aware-dan-trade-journal.md) | P0 | backtest | AU-011, AU-019 | OPEN |
