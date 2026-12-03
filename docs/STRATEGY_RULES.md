@@ -228,8 +228,9 @@ relevan. `NEWS_UNKNOWN` dan prediksi AI invalid ketika diwajibkan tetap membloki
 entry. Journal mencatat hasil plan dari evaluasi kandidat pertama yang berhasil
 diklaim pada bar tersebut. Panel memperbarui hasil pada tick berikutnya tanpa
 mengulang event Journal. Timer mengakhiri rekomendasi yang kedaluwarsa meski
-belum ada tick baru. Panel memperlihatkan expiry rencana dalam waktu server
-dan expiry prediksi dalam UTC bila AI dipakai.
+belum ada tick baru. Panel memperlihatkan expiry final sinyal, yaitu expiry
+rencana atau expiry prediksi yang lebih awal bila AI dipakai. Detail prediksi
+menampilkan expiry payload AI dalam UTC.
 
 AU-012 menghitung lot dan margin. Pada tick eksekusi demo, AU-014 menghitung
 ulang plan serta memperhitungkan harga merugikan sesuai deviation sebelum

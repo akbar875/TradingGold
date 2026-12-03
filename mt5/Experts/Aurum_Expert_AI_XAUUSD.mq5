@@ -332,6 +332,13 @@ void ReadEntryAI(const string scope,const bool snapshot_ready,const AurumIndicat
       AurumBridgeReset(reading.prediction);
   }
 
+void ApplyEntryAI(const AurumAIReading &ai,AurumSignalResult &signal)
+  {
+   const string block=AurumAIBlock(InpRequireAI,ai.status,ai.prediction.action,signal);
+   if(block!="")
+      AurumAddSignalReason(signal,block);
+  }
+
 string SignalAIText(const AurumAIReading &reading)
   {
    if(reading.status!="BRIDGE_VALID")
@@ -483,9 +490,7 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
                         market.news,market.session_reason,market.spread_reason);
    AurumAIReading ai;
    ReadEntryAI(scope,true,snapshot,quote,ai);
-   const string ai_block=AurumAIBlock(InpRequireAI,ai.status,ai.prediction.action,signal);
-   if(ai_block!="")
-      AurumAddSignalReason(signal,ai_block);
+   ApplyEntryAI(ai,signal);
    if(signal.reason_count!=0)
       return signal.reasons[0];
    if(signal.signal_id!=AurumExecutionSignalId(candidate.signal))
@@ -859,12 +864,10 @@ void OnTick()
                         InpRequireNewsFilter,signal,
                         market.news,market.session_reason,market.spread_reason);
    AurumAIReading ai;
-   ReadEntryAI(scope,status==INDICATORS_READY,snapshot,quote,ai);
-   const string ai_block=AurumAIBlock(InpRequireAI,ai.status,ai.prediction.action,signal);
-   if(ai_block!="")
-      AurumAddSignalReason(signal,ai_block);
    if(status!=INDICATORS_READY)
      {
+      ReadEntryAI(scope,false,snapshot,quote,ai);
+      ApplyEntryAI(ai,signal);
       CheckDemoTick(scope,signal,false);
       AurumAddAccountRiskBlocks(account_risk,signal);
       Comment(header,SignalReasons("WAIT",signal),"\n",SignalAIText(ai),regime_line,
@@ -878,6 +881,7 @@ void OnTick()
    ZeroMemory(size);
    const AurumSizingStatus sizing_status=plan_status==PLAN_VALID
                                        ? ReadPositionSize(signal,plan,size) : SIZING_NOT_EVALUATED;
+   ReadEntryAI(scope,true,snapshot,quote,ai);
    if(AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol)!=scope ||
       iTime(_Symbol,PERIOD_M15,0)!=snapshot.decision_time ||
       (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
@@ -886,18 +890,13 @@ void OnTick()
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       return;
      }
+   ApplyEntryAI(ai,signal);
    if(plan_status!=PLAN_VALID && plan_status!=PLAN_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(plan_status));
    if(sizing_status!=SIZING_VALID && sizing_status!=SIZING_NOT_EVALUATED)
       AurumAddSignalBlock(signal,EnumToString(sizing_status));
    AurumAddAccountRiskBlocks(account_risk,signal);
 
-   if(ai.status=="BRIDGE_VALID" && TimeGMT()>=ai.prediction.expiry_utc)
-     {
-      ai.status="BRIDGE_STALE";
-      AurumBridgeReset(ai.prediction);
-      AurumAddSignalReason(signal,ai.status);
-     }
    const string action=AurumDecisionAction(signal,plan_status==PLAN_VALID,sizing_status==SIZING_VALID);
    if(InpEnableAutoTrade)
       CheckDemoTick(scope,signal,action!="WAIT");
@@ -907,13 +906,18 @@ void OnTick()
       PanelBar=snapshot.decision_time;
       PanelExpiry=plan.expires_at;
       PanelAiExpiryUtc=ai.status=="BRIDGE_VALID" ? ai.prediction.expiry_utc : 0;
+      const datetime model_expiry_server=(datetime)(PanelAiExpiryUtc+ai.utc_offset);
+      if(PanelAiExpiryUtc>0 && model_expiry_server<PanelExpiry)
+         PanelExpiry=model_expiry_server;
      }
 
+   const string expiry=PanelExpiry>0 ?
+                       "\nSignal valid until (server): "+TimeToString(PanelExpiry,TIME_DATE|TIME_SECONDS) : "";
    const string candidate=SignalCandidate(signal,"\n");
    const string plan_text=TradePlanText(signal,plan_status,plan);
    const string size_text=PositionSizeText(sizing_status,size);
    RecordSignalDiagnostic(scope,signal,action,plan_text+(size_text=="" ? "" : " | "+size_text));
-   Comment(header,SignalReasons(action,signal),"\n",SignalAIText(ai),regime_line,
+   Comment(header,SignalReasons(action,signal),expiry,"\n",SignalAIText(ai),regime_line,
            "\nDecision M15 (server): ",TimeToString(snapshot.decision_time,TIME_DATE|TIME_SECONDS),
            plan_text=="" ? "" : "\n"+plan_text,
            size_text=="" ? "" : "\n"+size_text,

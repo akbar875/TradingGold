@@ -109,8 +109,9 @@ memerlukan verifikasi native.
   Broker dapat menerapkan harga market berdasarkan execution mode dan
   likuiditas. Deviation dan proyeksi risiko tetap estimasi.
 - Sesudah reservasi, EA memeriksa ulang bridge dan kesesuaian konteks order
-  tepat sebelum submit. Prediksi expired, perubahan antara AI dan rules-only,
-  serta gate yang gagal membatalkan percobaan dengan menyelesaikan reservasi.
+  tepat sebelum submit. Prediksi yang kedaluwarsa setelah menyetujui entry,
+  perubahan antara AI dan rules-only, atau gate yang gagal membatalkan
+  percobaan dengan menyelesaikan reservasi.
   Invalidasi AI dan news memblokir entry baru sesuai kebijakan. Rekonsiliasi
   dan proteksi posisi milik EA tetap berjalan pada jalurnya.
 - Satu lock eksklusif per akun dan server mencakup seluruh simbol pada
