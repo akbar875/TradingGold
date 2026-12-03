@@ -1,11 +1,12 @@
 # [AU-019] Purged walk-forward training, metrics dan baseline
 
-- Status: OPEN
+- Status: DONE (training dan evaluasi terverifikasi offline)
 - Priority: P0
 - Epic / label: area:ml, priority:P0, type:feature
 - Dependencies: AU-018
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #19](https://github.com/akbar875/TradingGold/issues/19)
+- PR/commit: [PR #51](https://github.com/akbar875/TradingGold/pull/51),
+  implementasi `7562ee3`.
 
 ## Latar belakang
 
@@ -13,34 +14,38 @@ Akurasi AI diuji pada data out-of-sample.
 
 ## Scope dan deliverable
 
-RF baseline, chronological splits, purge/embargo, hyperparameter discipline, classification metrics.
-
-File/modul terkait: python/aurum/{features,labels,walk_forward,train,predict,model_registry}.py. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+`aurum.cli train` dan `evaluate` menjalankan Random Forest deterministik dengan
+purged expanding walk-forward, embargo, dan final holdout. Laporan offline
+menggunakan replay rules-only dengan provenance yang cocok dan membandingkan
+rules-only, ML-only, rules + ML, dan WAIT pada bar yang sama.
+Lihat [kontrak AU-019](../ML_METHODOLOGY.md#training-dan-evaluasi-au-019).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi dependensi AU-018 dan kontrak input/output.
+- [x] Implementasikan splitter, evaluator, manifest lokal, dan reason code.
+- [x] Tambahkan tes protokol, kasus negatif, dan regresi kebocoran label.
+- [x] Perbarui dokumentasi, opsi CLI, dependensi CI, dan bukti pengujian.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
-- [ ] Deterministic seeds; no overlap label fold; holdout metrics and evidence.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Seed tetap, purge horizon aktual termasuk batas yang sama, embargo pada
+  timeline asli, dan final holdout terisolasi dari pengembangan.
+- [x] Input invalid menolak evaluasi dengan `NOT_READY`, tanpa laporan parsial.
+- [x] Suite offline **PASS** dengan 247 tes. MetaEditor, histori broker, replay EA,
+  dan forward demo **NOT RUN**. Lihat [laporan tes](../TEST_REPORT.md#au-019--evaluasi-purged-walk-forward-3-desember-2026).
+- [x] Metodologi menjelaskan manifest, replay, metrik, biaya asumsi, dan batas riset.
 
 ## Skenario tes
 
-Future mutation invariance, ambiguous labels, horizon purge, expiry/schema/quality rejection.
+Mutasi final holdout, reproducibility, embargo melintasi gap sesi, purge pada
+batas identik, label validasi yang menyeberang fold, tiga kelas training,
+JSON duplikat, mismatch provenance, dan replay yang tidak lengkap. Kasus
+ambiguitas label diperiksa oleh AU-018. Expiry dan quality gate masuk AU-020.
 
-Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
-Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.
-Kasus tambahan harus mengikuti scope dan AC spesifik di atas; tes umum saja tidak
-cukup untuk menutup issue.
+Offline dengan extra `dev,ml` memakai `scripts/test_offline.ps1` atau runner
+Python yang sama dengan CI. Verifikasi MetaEditor dan broker di luar tes riset ini.
 
 ## Definition of done
 

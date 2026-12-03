@@ -405,6 +405,35 @@ mengubah fitur pada waktu keputusan. Mutasi setelah horizon mempertahankan kedua
 MetaEditor dan integrasi broker **NOT RUN**. Verifikasi ini memakai histori
 sintetis pada jalur label training Python offline.
 
+## AU-019 — evaluasi purged walk-forward, 3 Desember 2026
+
+[PR #51](https://github.com/akbar875/TradingGold/pull/51), implementasi `7562ee3`.
+Lihat [matriks CI](https://github.com/akbar875/TradingGold/pull/51/checks).
+
+`scripts/test_offline.ps1` **PASS** pada Windows dengan Python 3.12.14.
+247 tes lulus, termasuk hash keenam baseline. Ruff, format, mypy, doctor
+offline, dan seluruh ambang coverage lulus. Coverage config 99%, CLI 98%,
+data quality 99%, dan adapter MT5 98%.
+
+Smoke test memakai manifest sintetis dari `tests/test_train.py`, seed 42,
+scikit-learn 1.9.1, dua fold validasi masing-masing 36 candle, holdout 40,
+horizon dua candle, dan embargo satu candle. Final holdout menilai 38 dari 40
+bar. Dua bar terakhir belum memiliki label lengkap. Akhir horizon training
+terakhir adalah `1602000`, sebelum keputusan evaluasi pertama `1602900`.
+Fixture juga membuktikan bahwa mutasi final holdout dapat mengubah hasil holdout
+sementara hasil fold pengembangan tetap identik.
+
+| Pembanding pada fixture sintetis | Balanced accuracy | Coverage BUY/SELL |
+|---|---:|---:|
+| Rules-only | 0,247 | 0,684 |
+| ML-only | 0,667 | 0,342 |
+| Rules + ML | 0,333 | 0,000 |
+| WAIT | 0,333 | 0,000 |
+
+Brier multiclass ML-only pada fixture adalah 0,173. Angka tersebut menguji
+laporan klasifikasi dengan pola harga sintetis. MetaEditor, training histori
+broker, replay EA, dan forward demo **NOT RUN**.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

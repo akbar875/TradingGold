@@ -29,7 +29,7 @@ Pasang Python 3.11+ 64-bit, lalu dari root repo:
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml]"
 .\.venv\Scripts\python.exe -m aurum.cli doctor --offline
 .\.venv\Scripts\python.exe -m aurum.cli show-config
 .\scripts\test_offline.ps1
@@ -100,8 +100,12 @@ menyertakan versi schema serta reason code per baris. Lihat
 Label training offline memakai triple-barrier M15 dengan horizon yang dapat
 dikonfigurasi. Lihat [kontrak AU-018](docs/ML_METHODOLOGY.md#kontrak-label-au-018).
 
+`train` dan `evaluate` menjalankan baseline Random Forest offline dari manifest
+histori dan replay rules-only lokal. Keduanya menghasilkan laporan JSON per fold
+dan final holdout. Lihat [format input dan contoh](docs/ML_METHODOLOGY.md#training-dan-evaluasi-au-019).
+
 33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah produk akhir
-`train`, `evaluate`, `predict`, `run`, `backtest`, `export-signals`
+`predict`, `run`, `backtest`, `export-signals`
 sudah mempunyai antarmuka CLI, tetapi mengembalikan `NOT_IMPLEMENTED` dan exit 2.
 Jangan mengartikannya sebagai pipeline yang sudah berjalan.
 
@@ -128,5 +132,5 @@ ke terminal. Tes compiler mock tidak menjadi bukti compile MetaEditor nyata.
 
 Lihat [laporan tes](docs/TEST_REPORT.md), [instalasi MT5](docs/INSTALL_WINDOWS_MT5.md),
 dan [aturan risiko](docs/RISK_MANAGEMENT.md). Leverage adalah pengaturan broker.
-Belum ada hasil training v3, backtest broker, atau forward demo terverifikasi.
+Belum ada hasil training v3 dengan histori broker, backtest broker, atau forward demo terverifikasi.
 Lisensi distribusi belum ditetapkan pemilik repo.
