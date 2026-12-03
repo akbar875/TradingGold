@@ -74,6 +74,19 @@ bool AurumBridgeText(const string value)
    return true;
   }
 
+bool AurumBridgeModelVersion(const string value)
+  {
+   if(StringLen(value)!=64)
+      return false;
+   for(int digit=0; digit<64; digit++)
+     {
+      const ushort character=StringGetCharacter(value,digit);
+      if((character<48 || character>57) && (character<97 || character>102))
+         return false;
+     }
+   return true;
+  }
+
 string AurumBridgeFilename(const AurumBridgeContext &context)
   {
    if(!AurumBridgeDigits(context.account_login,1,20) || !AurumBridgeText(context.server) ||
@@ -183,14 +196,8 @@ string AurumBridgeParse(const string payload,const AurumBridgeContext &context,
    if(fields[2]!=context.account_login || fields[3]!=context.server ||
       fields[4]!=context.symbol || fields[5]!="M15")
       return "BRIDGE_CONTEXT_MISMATCH";
-   if(StringLen(context.model_version)!=64 || fields[1]!=context.model_version)
+   if(fields[1]!=context.model_version || !AurumBridgeModelVersion(context.model_version))
       return "BRIDGE_MODEL_MISMATCH";
-   for(int digit=0; digit<64; digit++)
-     {
-      const ushort character=StringGetCharacter(fields[1],digit);
-      if((character<48 || character>57) && (character<97 || character>102))
-         return "BRIDGE_MODEL_MISMATCH";
-     }
    if(fields[13]!="VALID")
       return "BRIDGE_QUALITY";
    long bar=0,generated=0,expiry=0;

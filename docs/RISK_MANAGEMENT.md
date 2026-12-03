@@ -99,7 +99,7 @@ memerlukan verifikasi native.
   mode akun demo aktual, koneksi dan izin EA, terminal serta akun.
   Akun real dan contest serta Strategy Tester diblokir di jalur kirim.
   News unknown atau AI invalid saat diwajibkan tetap memblokir entry.
-  Kalender bawaan mengikuti AU-016. AI yang diwajibkan menunggu AU-022.
+  Kalender bawaan mengikuti AU-016 dan kebijakan AI mengikuti AU-022.
 - Sebelum entry, EA membaca ulang signal bar tertutup, quote, plan dan sizing,
   memperbarui AU-013, memeriksa exposure, dan menjalankan `OrderCheck`.
   Request market CTrade sinkron memuat SL dan TP sekaligus. Deviation dalam
@@ -108,6 +108,11 @@ memerlukan verifikasi native.
   Market/Exchange yang hanya mendukung IOC. Request/Instant memakai FOK.
   Broker dapat menerapkan harga market berdasarkan execution mode dan
   likuiditas. Deviation dan proyeksi risiko tetap estimasi.
+- Sesudah reservasi, EA memeriksa ulang bridge dan kesesuaian konteks order
+  tepat sebelum submit. Prediksi expired, perubahan antara AI dan rules-only,
+  serta gate yang gagal membatalkan percobaan dengan menyelesaikan reservasi.
+  Invalidasi AI dan news memblokir entry baru sesuai kebijakan. Rekonsiliasi
+  dan proteksi posisi milik EA tetap berjalan pada jalurnya.
 - Satu lock eksklusif per akun dan server mencakup seluruh simbol pada
   terminal lokal yang berbagi Common Files. Jurnal persisten merekam niat
   sebelum kirim, ID sinyal, bar, magic, percobaan, retcode dan tiket.

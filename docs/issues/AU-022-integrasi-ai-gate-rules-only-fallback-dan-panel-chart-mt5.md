@@ -4,8 +4,7 @@
 - Priority: P0
 - Epic / label: area:mql5, priority:P0, type:feature
 - Dependencies: AU-010, AU-021
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #22](https://github.com/akbar875/TradingGold/issues/22)
 
 ## Latar belakang
 
@@ -13,10 +12,13 @@ User melihat keputusan final dan semua alasan.
 
 ## Scope dan deliverable
 
-Combine rules+ML, timeframe checks, final WAIT logic, MT5 chart panel text/state.
-
-File/modul terkait: mt5/Experts/, mt5/Include/Aurum/, mt5/Presets/. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+EA memakai kandidat AU-010 dan payload AU-021 pada candle M15 tertutup.
+Panel menampilkan BUY, SELL atau WAIT, sumber keputusan, alasan, dan rencana
+indikatif. Prediksi valid dapat menyetujui kandidat teknikal searah atau
+memblokirnya. Bila AI opsional dan bridge tidak layak, fallback berlabel
+`RULES_ONLY` tetap memerlukan seluruh gate teknikal, pasar, rencana dan risiko.
+Jalur demo membaca ulang AI tepat sebelum pengiriman dan menyelesaikan reservasi
+bila status berubah. Lihat [kontrak bridge dan input EA](../SIGNAL_SCHEMA.md).
 
 ## Tasks
 
@@ -35,7 +37,10 @@ implementasi, bukan klaim source sudah lengkap.
 
 ## Skenario tes
 
-Compile MetaEditor; closed-bar BUY/SELL/WAIT; data gagal, restart, ownership dan retcode.
+Kompilasi MetaEditor dan fixture native menguji keputusan BUY/SELL/WAIT dari
+payload sintetis serta expiry. Fixture offline juga menguji fallback, penolakan
+gate, pemetaan offset, revalidasi sebelum submit, dan regresi jurnal eksekusi,
+restart, ownership serta retcode dengan terminal stub.
 
 Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
 Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.

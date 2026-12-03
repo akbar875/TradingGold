@@ -11,7 +11,8 @@ dan waktu kedaluwarsa. Untuk rencana harga yang valid, EA memeriksa lot, margin,
 dan leverage aktual, lalu menampilkan hasil sizing indikatif atau alasan penolakan.
 Aurum juga memeriksa batas risiko akun, dengan baseline ekuitas dan status limit
 harian yang disimpan menurut hari broker.
-Dalam mode default, aksi entry selalu `WAIT` dengan alasan yang diurutkan.
+Panel menampilkan keputusan `BUY`, `SELL` atau `WAIT` dengan alasan terurut.
+Mode default signal-only menampilkan rencana yang lolos gate tanpa mengirim order.
 EA memiliki jalur opt-in khusus akun demo dengan pemeriksaan broker, SL/TP,
 rekonsiliasi persisten, dan pengelolaan stop bagi posisi miliknya.
 Python dan dashboard tetap read-only terhadap broker.
@@ -110,8 +111,10 @@ menghasilkan diagnostik probabilitas untuk M15 tertutup terbaru. Lihat
 [kalibrasi, registry, dan cara menjalankan prediksi](docs/ML_METHODOLOGY.md#registry-dan-inferensi-au-020).
 
 `run --once` memeriksa terminal demo dan menerbitkan prediksi untuk M15 tertutup
-ke Common Files. Reader MQL5 memvalidasi file secara terpisah. AI gate dan panel
-EA mengikuti AU-022. Lihat [kontrak dan perintah bridge](docs/SIGNAL_SCHEMA.md).
+ke Common Files. EA menerapkan validasi bridge, membandingkan prediksi dengan
+arah teknikal, dan menampilkan sumber keputusan di panel. Tanpa pin model,
+mode default memakai `RULES_ONLY`. Lihat
+[kontrak, input EA, dan perintah bridge](docs/SIGNAL_SCHEMA.md).
 
 33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah
 `backtest` dan `export-signals` mengembalikan `NOT_IMPLEMENTED` dan exit 2.

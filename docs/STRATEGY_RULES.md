@@ -149,14 +149,19 @@ Bobot AU-010 tetap dan totalnya 100. EA tidak memakai ambang skor tambahan.
 Skor mengukur dukungan aturan heuristik. Probabilitas model memiliki kontrak
 tersendiri pada bridge AU-021.
 
-Pada mode signal-only, keputusan entry selalu `WAIT`. Panel memakai alasan utama dan menampilkan
+Panel memakai `BUY` atau `SELL` jika seluruh gate kandidat, pasar, AI, rencana,
+sizing dan akun yang berlaku lolos. Mode signal-only menampilkan rekomendasi
+tanpa mengirim order. Untuk `WAIT`, panel memakai alasan utama dan menampilkan
 gate gagal lain yang dapat dievaluasi. Prioritasnya mencakup kill switch dan
 koneksi, validitas akun/data, lonjakan ATR dan spread bar, news, konflik arah
 dan validitas setup, lalu AI. Ketika prasyarat data gagal, gate yang bergantung
 pada data itu dilewati. Bila news diwajibkan, `NEWS_UNKNOWN` memblokir entry.
-Bila AI diwajibkan, `AI_UNAVAILABLE` juga tercatat. `SIGNAL_ONLY_MODE`
-dipakai pada mode signal-only ketika tidak ada gate lain yang gagal. Kandidat teknikal yang valid
-dapat tetap terlihat dengan skor meskipun news atau AI memblokir entry.
+Bila AI diwajibkan, prediksi tidak tersedia, stale atau invalid menghasilkan
+`WAIT` dengan alasan yang sesuai. Bila AI opsional dan prediksi tidak layak,
+aturan teknikal boleh menghasilkan sinyal berlabel `RULES_ONLY`. Prediksi
+valid `WAIT` atau berlawanan arah memblokir entry saat AI dipakai.
+Kandidat teknikal dan skor dapat tetap terlihat sebagai diagnostik saat
+news atau AI memblokir entry.
 Kedua preset tetap signal-only, auto trade nonaktif, dan demo-only.
 
 ID kandidat `AUR1-…` memakai digest deterministik dari akun dan server broker,
@@ -219,10 +224,12 @@ perubahan harga aktual berada di luar estimasi ini.
 Input atau data broker invalid, quote basi, entry keluar zona, SL terlalu
 jauh, atau jarak broker invalid menghasilkan reason code plan tanpa harga
 plan. Jika masih ada kandidat teknikal, alasan plan muncul bersama gate yang
-relevan. `NEWS_UNKNOWN` dan `AI_UNAVAILABLE` ketika diwajibkan tetap memblokir
+relevan. `NEWS_UNKNOWN` dan prediksi AI invalid ketika diwajibkan tetap memblokir
 entry. Journal mencatat hasil plan dari evaluasi kandidat pertama yang berhasil
 diklaim pada bar tersebut. Panel memperbarui hasil pada tick berikutnya tanpa
-mengulang event Journal. Aksi mode signal-only selalu `WAIT`.
+mengulang event Journal. Timer mengakhiri rekomendasi yang kedaluwarsa meski
+belum ada tick baru. Panel memperlihatkan expiry rencana dalam waktu server
+dan expiry prediksi dalam UTC bila AI dipakai.
 
 AU-012 menghitung lot dan margin. Pada tick eksekusi demo, AU-014 menghitung
 ulang plan serta memperhitungkan harga merugikan sesuai deviation sebelum

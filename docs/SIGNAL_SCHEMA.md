@@ -1,13 +1,13 @@
 # Bridge sinyal 1.0
 
 AU-021 menyediakan perintah Python `run --once` dan reader `AurumBridgeRead`
-untuk MQL5. AU-022 menghubungkan hasil reader dengan AI gate dan panel EA.
+untuk MQL5. EA memakai hasil tervalidasi untuk keputusan chart dan jalur demo.
 Default EA tetap signal-only, auto-trade nonaktif, dan demo-only.
 
 ## Publikasi dari terminal demo
 
 ```powershell
-.\.scripts\run_ai.ps1 -Symbol XAUUSDm -History data/history.json -ModelVersion '<sha256-model>'
+.\scripts\run_ai.ps1 -Symbol XAUUSDm -History data/history.json -ModelVersion '<sha256-model>'
 ```
 
 Wrapper memanggil `python -m aurum.cli run --once`. Gunakan bentuk input
@@ -49,9 +49,12 @@ Nomor akun hanya digunakan di bridge lokal. Publikasi lewat terminal real ditola
 marker, panjang, UTF-8, bentuk CSV dan hash, lalu mengisi hasil hanya pada
 `BRIDGE_VALID`. Reader menerima konteks tepercaya dari caller: identitas account,
 server, simbol, UTC saat ini dan open M15 tertutup yang diharapkan, versi model
-yang dipin, expiry model, dan TTL. AU-022 bertanggung jawab memperoleh konteks UTC
-tersebut dari terminal dan menyediakan kebijakan model bagi EA. Timestamp server
-dan waktu Strategy Tester harus dipetakan sebelum dipakai sebagai UTC.
+yang dipin, expiry model, dan TTL. EA memetakan waktu server ke UTC dengan
+`TimeTradeServer()` dan `TimeGMT()`. Pemetaan memerlukan quote yang masih segar
+sesudah penutupan candle. Offset dalam kelipatan 15 menit harus cocok dalam
+toleransi dua detik. EA mengulang pemeriksaan konteks setelah membaca file.
+Pemetaan hanya untuk M15 tertutup terakhir. Strategy Tester melewati bridge
+Common Files karena jamnya disimulasikan. Replay historis mengikuti AU-024.
 CSV v2 `aurum_ai.py` tidak didukung.
 
 Timestamp wire adalah bilangan bulat detik UTC. Untuk M15 berlaku
@@ -61,5 +64,19 @@ Timestamp wire adalah bilangan bulat detik UTC. Untuk M15 berlaku
 Model harus cocok dengan pin SHA-256, quality harus `VALID`. Probabilitas finite
 berada di [0,1], jumlah bertoleransi 1e-6, dan action mengikuti kelas terbesar
 AU-020, dengan tie menghasilkan `WAIT`. `WAIT` yang valid merupakan hasil model.
-Input tidak valid menghasilkan reason code dan hasil reader kosong. EA
-mempertahankan gate `AI_UNAVAILABLE` ketika AI wajib sampai integrasi AU-022.
+Input tidak valid menghasilkan reason code dan hasil reader kosong.
+
+## Input EA dan fallback
+
+- `InpAIModelVersion` memin versi SHA-256 lowercase dari registry. Kosong adalah
+  default dan memberi status `ML_NOT_CONFIGURED`.
+- `InpAIModelExpiryUtc` memakai expiry efektif model dalam detik Unix UTC,
+  yaitu nilai terkecil dari `expires_utc` pada artefak registry dan
+  `data_end_utc + model_ttl_seconds`. Perbarui bersama pin saat model diganti.
+- `InpAISignalTtlSeconds` menetapkan TTL EA sejak waktu tutup candle, dengan
+  rentang 1–900 detik dan default 120. Samakan dengan konfigurasi Python.
+- `InpRequireAI=true` mengubah status bridge/model yang gagal menjadi `WAIT`.
+  `false` mengizinkan fallback `RULES_ONLY` berlabel saat prediksi tidak layak.
+  Forecast yang valid tetap mengikuti `ML_WAIT` atau `ML_DISAGREES` bila
+  kelasnya WAIT atau berlawanan arah. Probabilitas kelas hanya ditampilkan
+  untuk payload valid.

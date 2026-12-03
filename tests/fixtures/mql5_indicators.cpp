@@ -286,7 +286,7 @@ string EnumToString(AurumSetupClaim value) {
     return std::array{"SETUP_CLAIMED", "DUPLICATE_SIGNAL", "SETUP_STATE_UNAVAILABLE"}.at(value);
 }
 
-#include "Aurum/Signals.mqh"
+#include "Aurum/SignalDecision.mqh"
 #include "Aurum/TradePlan.mqh"
 
 enum ENUM_ORDER_TYPE { ORDER_TYPE_BUY, ORDER_TYPE_SELL };
@@ -818,21 +818,21 @@ void CheckSignalScoring() {
             const auto evaluate = [&] {
                 const auto setup = input.Evaluate();
                 AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
-                                    INDICATORS_READY, setup, scope, false, false, result);
+                                    INDICATORS_READY, setup, scope, false, result);
             };
 
             evaluate();
             assert(result.technical_score == 100 && result.candidate.action == side);
             assert(result.candidate.kind == (breakout ? BREAKOUT_RETEST : TREND_PULLBACK));
             assert(result.candidate.reason == SETUP_CONFIRMED && !result.signal_id.empty());
-            ExpectSignalReasons(result, {"SIGNAL_ONLY_MODE"});
+            ExpectSignalReasons(result, {});
             const auto valid = input.Evaluate();
             AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
-                                INDICATORS_READY, valid, scope, false, false, result, true);
+                                INDICATORS_READY, valid, scope, false, result);
             assert(result.reason_count == 0 && result.candidate.action == side);
             AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
-                                INDICATORS_READY, valid, scope, true, true, result, true);
-            ExpectSignalReasons(result, {"NEWS_UNKNOWN", "AI_UNAVAILABLE"});
+                                INDICATORS_READY, valid, scope, true, result);
+            ExpectSignalReasons(result, {"NEWS_UNKNOWN"});
             int total_weight = 0;
             for (const auto &part : result.parts) {
                 assert(part.passed && !part.rule.empty());
@@ -868,7 +868,10 @@ void CheckSignalGatesAndClaims() {
                               const AurumSetupResult &candidate, const string &identity,
                               bool require_news, bool require_ai) {
         AurumEvaluateSignal(status, input.snapshot, regime_defaults, input.regime, setup_status,
-                            candidate, identity, require_news, require_ai, result);
+                            candidate, identity, require_news, result);
+        const auto ai_block = AurumAIBlock(require_ai, "ML_NOT_CONFIGURED", "", result);
+        if (!ai_block.empty())
+            AurumAddSignalReason(result, ai_block);
     };
     const auto no_candidate = [&] {
         assert(result.technical_score == -1 && result.candidate.action == SETUP_WAIT);
@@ -877,19 +880,19 @@ void CheckSignalGatesAndClaims() {
 
     evaluate(INDICATORS_READY, INDICATORS_READY, setup, scope, true, true);
     assert(result.technical_score == 100);
-    ExpectSignalReasons(result, {"NEWS_UNKNOWN", "AI_UNAVAILABLE"});
+    ExpectSignalReasons(result, {"NEWS_UNKNOWN", "ML_NOT_CONFIGURED"});
 
     const string id = result.signal_id;
     AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
-                        setup, scope, true, false, result, true, AURUM_NEWS_CLEAR);
+                        setup, scope, true, result, AURUM_NEWS_CLEAR);
     assert(result.reason_count == 0 && result.signal_id == id);
     AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
-                        setup, scope, true, false, result, true, AURUM_NEWS_BLOCKED,
+                        setup, scope, true, result, AURUM_NEWS_BLOCKED,
                         "ROLLOVER_BLOCK", "REGIME_SPREAD_TOO_WIDE");
     ExpectSignalReasons(result, {"REGIME_SPREAD_TOO_WIDE", "ROLLOVER_BLOCK", "NEWS_BLOCK"});
     assert(result.technical_score == 100 && result.signal_id == id);
     AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime, INDICATORS_READY,
-                        setup, scope, true, false, result, true, AURUM_NEWS_CLEAR, "",
+                        setup, scope, true, result, AURUM_NEWS_CLEAR, "",
                         "SPREAD_QUOTE_INVALID");
     ExpectSignalReasons(result, {"SPREAD_QUOTE_INVALID"});
     no_candidate();
@@ -920,7 +923,7 @@ void CheckSignalGatesAndClaims() {
     assert(result.signal_id != id && watermark == setup.bar_time);
 
     evaluate(INDICATOR_DATA_STALE, INDICATORS_READY, setup, scope, true, true);
-    ExpectSignalReasons(result, {"INDICATOR_DATA_STALE", "NEWS_UNKNOWN", "AI_UNAVAILABLE"});
+    ExpectSignalReasons(result, {"INDICATOR_DATA_STALE", "NEWS_UNKNOWN", "ML_NOT_CONFIGURED"});
     no_candidate();
     evaluate(INDICATORS_READY, INDICATOR_BAR_CHANGED, setup, scope, true, false);
     ExpectSignalReasons(result, {"INDICATOR_BAR_CHANGED", "NEWS_UNKNOWN"});
@@ -953,14 +956,14 @@ void CheckSignalGatesAndClaims() {
     };
     classify();
     evaluate(INDICATORS_READY, INDICATORS_READY, input.Evaluate(), scope, true, true);
-    ExpectSignalReasons(result, {"NEWS_UNKNOWN", "REGIME_HTF_CONFLICT", "AI_UNAVAILABLE"});
+    ExpectSignalReasons(result, {"NEWS_UNKNOWN", "REGIME_HTF_CONFLICT", "ML_NOT_CONFIGURED"});
     no_candidate();
     input.snapshot.atr = 2;
     input.snapshot.spread_price = 0.25;
     classify();
     evaluate(INDICATORS_READY, INDICATORS_READY, input.Evaluate(), scope, true, true);
     ExpectSignalReasons(result, {"REGIME_ATR_SPIKE", "REGIME_SPREAD_TOO_WIDE", "NEWS_UNKNOWN",
-                                 "REGIME_HTF_CONFLICT", "AI_UNAVAILABLE"});
+                                 "REGIME_HTF_CONFLICT", "ML_NOT_CONFIGURED"});
     no_candidate();
 
     SetSignalIndicators(input.snapshot, SETUP_BUY);
@@ -974,6 +977,67 @@ void CheckSignalGatesAndClaims() {
     evaluate(INDICATORS_READY, INDICATORS_READY, stale_candidate, scope, false, false);
     ExpectSignalReasons(result, {"SIGNAL_CANDIDATE_INVALID"});
     no_candidate();
+}
+
+void CheckFinalSignalAndAi() {
+    for (auto side : {SETUP_BUY, SETUP_SELL}) {
+        SetupFixture input(false);
+        if (side == SETUP_SELL)
+            input.Mirror();
+        SetSignalIndicators(input.snapshot, side);
+        const auto scope = AurumSignalScope(42, "Fixture-Demo", "XAUUSDm");
+        AurumSignalResult technical;
+        AurumEvaluateSignal(INDICATORS_READY, input.snapshot, regime_defaults, input.regime,
+                            INDICATORS_READY, input.Evaluate(), scope, false, technical);
+        const string matching = side == SETUP_BUY ? "BUY" : "SELL";
+        const string opposite = side == SETUP_BUY ? "SELL" : "BUY";
+        const auto decide = [&](bool required, const string &status, const string &model_action) {
+            auto result = technical;
+            const auto block = AurumAIBlock(required, status, model_action, result);
+            if (!block.empty())
+                AurumAddSignalReason(result, block);
+            return AurumDecisionAction(result, true, true);
+        };
+
+        assert(decide(true, "BRIDGE_VALID", matching) == matching);
+        assert(decide(false, "ML_NOT_CONFIGURED", "") == matching);
+        assert(decide(false, "BRIDGE_VALID", opposite) == "WAIT");
+        assert(decide(false, "BRIDGE_VALID", "WAIT") == "WAIT");
+        assert(decide(true, "BRIDGE_VALID", "") == "WAIT");
+        assert(decide(true, "", "") == "WAIT");
+        for (const string status : {"ML_NOT_CONFIGURED", "ML_MODEL_EXPIRED", "BRIDGE_STALE",
+                                    "BRIDGE_CHECKSUM", "BRIDGE_CONTEXT_MISMATCH", "BRIDGE_BLOCKED"}) {
+            assert(decide(true, status, "") == "WAIT");
+            assert(decide(false, status, "") == matching);
+        }
+        assert(AurumDecisionAction(technical, false, true) == "WAIT");
+        assert(AurumDecisionAction(technical, true, false) == "WAIT");
+        assert(AurumRecheckAI(true, "BRIDGE_VALID", "BRIDGE_STALE", "", technical) ==
+               "BRIDGE_STALE");
+        assert(AurumRecheckAI(false, "BRIDGE_VALID", "BRIDGE_BLOCKED", "", technical) ==
+               "ML_CONTEXT_CHANGED");
+        assert(AurumRecheckAI(true, "BRIDGE_VALID", "BRIDGE_VALID", opposite, technical) ==
+               "ML_DISAGREES");
+        assert(AurumRecheckAI(true, "BRIDGE_VALID", "BRIDGE_VALID", matching, technical).empty());
+        AurumAddSignalBlock(technical, "NEWS_UNKNOWN");
+        assert(decide(true, "BRIDGE_VALID", matching) == "WAIT");
+    }
+
+    AurumSignalResult missing{};
+    assert(AurumAIBlock(true, "BRIDGE_VALID", "BUY", missing).empty());
+    assert(AurumDecisionAction(missing, true, true) == "WAIT");
+
+    long bar{}, utc_offset{};
+    for (long offset : {-18000, 0, 7200, 10800, 19800}) {
+        assert(AurumSignalUtc(1807 + offset + 86400, 1805 + 86400, 1804 + offset + 86400,
+                              900 + offset + 86400, 1800 + offset + 86400, 30, bar, utc_offset));
+        assert(bar == 900 + 86400 && utc_offset == offset);
+    }
+    assert(!AurumSignalUtc(9010, 1800, 9010, 8100, 9000, 30, bar, utc_offset));
+    assert(!AurumSignalUtc(9040, 1840, 9009, 8100, 9000, 30, bar, utc_offset));
+    assert(!AurumSignalUtc(9010, 1810, 9010, 4500, 9000, 30, bar, utc_offset));
+    assert(!AurumSignalUtc(9000, 1799, 9000, 8100, 9000, 30, bar, utc_offset));
+    assert(bar == 0 && utc_offset == 0);
 }
 
 void CheckSignalIdentity() {
@@ -1267,6 +1331,7 @@ int main() {
     CheckSetupClaims();
     CheckSignalScoring();
     CheckSignalGatesAndClaims();
+    CheckFinalSignalAndAi();
     CheckSignalIdentity();
     CheckTradePlan();
     CheckPositionSizing();
