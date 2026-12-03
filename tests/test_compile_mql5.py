@@ -28,6 +28,10 @@ function global:Start-Process {
         !(Test-Path -LiteralPath "$include/Include/Aurum/Status.mqh")) {
         throw 'Invalid CLI or include staging'
     }
+    if ($global:Case -eq 'success' -and
+        !(Test-Path -LiteralPath "$include/Include/Trade/Trade.mqh")) {
+        throw 'Native standard library missing from staged include'
+    }
     $log = [IO.Path]::ChangeExtension($source, '.log')
     $binary = [IO.Path]::ChangeExtension($source, '.ex5')
     $summary = switch ($global:Case) {
@@ -64,7 +68,11 @@ function global:Start-Process {
             -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -PassThru `
             -ArgumentList @('-NoProfile','-Command','exit 0')
     }
-    $result = [pscustomobject]@{ ExitCode = $(if ($global:Case -eq 'nonzero') { 7 } else { 0 }) }
+    $result = [pscustomobject]@{ ExitCode = $(switch ($global:Case) {
+        'nonzero' { 7 }
+        'one-file-compiled' { 1 }
+        default { 0 }
+    }) }
     $result | Add-Member ScriptMethod WaitForExit { param($ms) return $true }
     $result | Add-Member ScriptMethod Refresh {}
     return $result
@@ -81,6 +89,7 @@ exit $LASTEXITCODE
     ("case", "exit_code", "reason"),
     [
         ("success", 0, "COMPILE_VERIFIED"),
+        ("one-file-compiled", 0, "COMPILE_VERIFIED"),
         ("bare-summary", 0, "COMPILE_VERIFIED"),
         ("unavailable", 2, "COMPILER_UNAVAILABLE"),
         ("invalid-timeout", 1, "INVALID_TIMEOUT"),
@@ -116,6 +125,10 @@ def test_compile_contract(tmp_path, case, exit_code, reason):
     old_binary = root / "mt5/Experts/Aurum_Expert_AI_XAUUSD.ex5"
     old_binary.write_bytes(b"OLD ARTIFACT")
     (root / "compiler.exe").write_bytes(b"MOCK - never executed")
+    if case == "success":
+        standard = root / "MQL5" / "Include" / "Trade"
+        standard.mkdir(parents=True)
+        (standard / "Trade.mqh").write_text("STANDARD LIBRARY FIXTURE")
     wrapper = root / "wrapper.ps1"
     wrapper.write_text(WRAPPER, encoding="utf-8")
     result = subprocess.run(

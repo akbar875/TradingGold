@@ -4,8 +4,8 @@
 - Priority: P0
 - Epic / label: area:infra, priority:P0, type:feature
 - Dependencies: AU-020
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #21](https://github.com/akbar875/TradingGold/issues/21)
+- PR/commit: lihat riwayat Git dan laporan pengujian AU-021.
 
 ## Latar belakang
 
@@ -20,10 +20,10 @@ implementasi, bukan klaim source sudah lengkap.
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
+- [x] Verifikasi dependensi issue dan kontrak input/output.
+- [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
+- [x] Tambahkan kasus positif, negatif, dan regression yang relevan.
+- [x] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
 - [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
 
 ## Acceptance criteria
@@ -39,8 +39,10 @@ Offline import/config, input invalid, error exit, rerun idempotent; pytest dan l
 
 Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
 Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.
-Kasus tambahan harus mengikuti scope dan AC spesifik di atas; tes umum saja tidak
-cukup untuk menutup issue.
+Kasus Python dan C++ stub memakai byte wire yang sama. Fixture
+`tests/fixtures/AurumBridgeNative.mq5` memeriksa payload golden dan kasus
+penolakan pada parser MetaTrader. Lihat [kontrak](../SIGNAL_SCHEMA.md) dan
+[laporan](../TEST_REPORT.md#au-021--bridge-sinyal).
 
 ## Definition of done
 

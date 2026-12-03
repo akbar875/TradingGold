@@ -3,7 +3,7 @@
 import importlib
 import math
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from numbers import Integral, Real
@@ -290,6 +290,40 @@ def _common_files_status(terminal: Any) -> str:
         return "AVAILABLE" if root.is_absolute() and (root / "Files").is_dir() else "UNAVAILABLE"
     except (OSError, ValueError):
         return "UNAVAILABLE"
+
+
+@contextmanager
+def bridge_session(
+    symbol: str, policy: HistoryPolicy
+) -> Iterator[tuple[Path, str, str, Callable[[], tuple[Bar, float]]]]:
+    """Bind a publication to one connected demo account, directory and closed candle."""
+    try:
+        with _session() as mt5:
+            terminal, account = _connected(mt5)
+            identity = _identity(account)
+            login, server, mode = identity
+            if mode != 0:
+                raise _Unavailable("BRIDGE_DEMO_REQUIRED")
+            if _common_files_status(terminal) != "AVAILABLE":
+                raise _Unavailable("COMMON_FILES_UNAVAILABLE")
+            location = terminal.commondata_path
+            common = Path(location) / "Files"
+
+            def read_bar() -> tuple[Bar, float]:
+                info = _select_symbol(mt5, symbol)
+                if not _finite(info.point) or info.point <= 0:
+                    raise _Unavailable("SYMBOL_METADATA_INVALID")
+                report, bars = _history(mt5, symbol, "M15", 1, info.point, policy)
+                current, account = _connected(mt5)
+                if _identity(account) != identity or current.commondata_path != location:
+                    raise _Unavailable("BRIDGE_TERMINAL_CHANGED")
+                if not bars:
+                    raise _Unavailable(report["reason_code"])
+                return bars[-1], float(info.point)
+
+            yield common, str(login), server, read_bar
+    except _Unavailable as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def diagnose(symbol: str, *, policy: HistoryPolicy = DEFAULT_HISTORY_POLICY) -> dict[str, Any]:

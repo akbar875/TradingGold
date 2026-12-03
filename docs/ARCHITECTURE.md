@@ -55,7 +55,7 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | labels.py | Triple-barrier M15, mask horizon/data invalid, metadata untuk purge | AU-018 |
 | research_input.py, walk_forward.py, train.py | Manifest offline, purge/embargo, RF deterministik, perbandingan dan laporan OOS | AU-019, histori broker belum diverifikasi |
 | model_quality.py, model_registry.py, predict.py | Kalibrasi OOS, registry JSON berversi, quality/expiry/drift gate dan inferensi closed-bar | AU-020, jalur offline read-only |
-| bridge.py | Atomic CSV writer, canonical checksum dan context validation | Direncanakan AU-021 |
+| bridge.py, SignalBridge.mqh | Publikasi CSV atomik dan validasi integritas, TTL, model, akun, server, simbol, dan candle | AU-021, integrasi AI gate pada AU-022 |
 | costs.py, backtest.py | Simulasi setelah biaya dan intrabar konservatif | Direncanakan AU-023 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
 | mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016. Integrasi AI mengikuti AU-022. |
@@ -63,8 +63,8 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong
 yang terlihat seolah implementasi tersedia. Antarmuka CLI yang belum tersedia
-selalu exit 2. CSV bridge ditentukan di SIGNAL_SCHEMA; JSON Schema dipakai untuk
-representasi logis. Parser MQL5 dan writer atomic belum tersedia.
+selalu exit 2. [Kontrak bridge](SIGNAL_SCHEMA.md) mendefinisikan transport CSV,
+sedangkan JSON Schema mendeskripsikan payload logis.
 
 ## Keputusan safety dan konfigurasi
 

@@ -452,6 +452,21 @@ MT5 98%. Lihat [check PR #52](https://github.com/akbar875/TradingGold/pull/52/ch
 MetaEditor, training histori broker, serta forward demo **NOT RUN**.
 Integrasi bridge dan keputusan EA dilacak di AU-021 dan AU-022.
 
+## AU-021 — bridge sinyal
+
+Fixture offline memakai byte CSV yang dibuat writer Python dan mengujinya dengan
+validator Python serta parser MQL5 pada C++ stub. Kasus mencakup UTF-8 dan quoting,
+angka dalam notasi ilmiah, versi tak dikenal, mismatch akun/server/simbol/candle,
+expiry serta TTL, payload parsial, corrupt, terlalu besar, dan probabilitas
+invalid. Tes Windows menahan handle reader tanpa delete sharing lalu memeriksa
+bahwa publisher gagal tertutup dan pulih saat handle dilepas.
+
+MetaEditor 5.0 build 6368 menghasilkan **0 errors, 0 warnings** dan EX5 EA baru
+(runner `COMPILE_VERIFIED`, run `2fdfccab2781495eb867c93aa60dbf84`).
+Fixture `AurumBridgeNative.mq5` juga dikompilasi dengan nol error dan warning.
+Eksekusi fixture standalone pada terminal offline belum terverifikasi.
+Validasi broker demo **NOT RUN**. Penggabungan AI gate dan panel ada di AU-022.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

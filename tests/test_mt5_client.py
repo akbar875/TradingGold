@@ -393,3 +393,94 @@ def test_diagnostics_exception_still_shuts_down_and_cli_fails(mt5, capsys):
     output = capsys.readouterr().out
     assert json.loads(output)["reason_code"] == "MT5_DIAGNOSTICS_FAILED"
     assert "private diagnostic details" not in output and mt5.calls == ["shutdown"]
+
+
+def test_bridge_cli_invalidates_previous_signal_on_inference_failure(mt5, monkeypatch, capsys):
+    from pathlib import Path
+
+    from aurum.bridge import HEADER, signal_filename
+    from aurum.contracts import Bar, HistorySeries
+
+    account = mt5.account_info()
+    directory = Path(mt5.terminal_info().commondata_path) / "Files"
+    output = directory / signal_filename(str(account.login), account.server, SYMBOL)
+    closed = NOW // 900 * 900 - 900
+    candle = Bar(closed, 2400.0, 2402.0, 2399.0, 2401.0, 42, 23.0)
+    frame = HistorySeries("MetaTrader5", account.server, SYMBOL, "M15", 0.01, [candle])
+    version = "a" * 64
+    monkeypatch.setattr("aurum.cli.time", lambda: NOW)
+    monkeypatch.setattr("aurum.cli.load_inference_history", lambda _: {"M15": frame})
+
+    def predict(*_args, **_kwargs):
+        assert output.with_suffix(".blocked").exists()
+        return {
+            "status": "PREDICTED",
+            "model_version": version,
+            "server": account.server,
+            "symbol": SYMBOL,
+            "timeframe": "M15",
+            "bar_open_time_utc": closed,
+            "generated_at_utc": NOW,
+            "expiry_utc": NOW + 120,
+            "action": "BUY",
+            "p_buy": 0.75,
+            "p_sell": 0.1,
+            "p_wait": 0.15,
+            "quality_status": "VALID",
+        }
+
+    monkeypatch.setattr("aurum.cli.predict_latest", predict)
+    arguments = [
+        "run",
+        "--once",
+        "--symbol",
+        SYMBOL,
+        "--history",
+        "fixture.json",
+        "--model-version",
+        version,
+    ]
+    assert main(arguments) == 0
+    payload = output.read_bytes()
+    assert payload.startswith(HEADER)
+    assert not output.with_suffix(".blocked").exists()
+    printed = capsys.readouterr().out
+    assert json.loads(printed)["status"] == "PUBLISHED" and str(account.login) not in printed
+
+    def rejected(*_args, **_kwargs):
+        raise ValueError("MODEL_EXPIRED")
+
+    monkeypatch.setattr("aurum.cli.predict_latest", rejected)
+    assert main(arguments) == 1
+    assert output.read_bytes() == payload
+    assert output.with_suffix(".blocked").exists()
+    assert json.loads(capsys.readouterr().out)["reason_code"] == "MODEL_EXPIRED"
+
+
+@pytest.mark.parametrize(
+    ("modify", "reason"),
+    [
+        ("real", "BRIDGE_DEMO_REQUIRED"),
+        ("directory", "COMMON_FILES_UNAVAILABLE"),
+        ("account_changed", "BRIDGE_TERMINAL_CHANGED"),
+        ("no_bars", "HISTORY_UNAVAILABLE"),
+        ("invalid_point", "SYMBOL_METADATA_INVALID"),
+    ],
+)
+def test_bridge_session_rejects_invalid_terminal_context(mt5, modify, reason):
+    if modify == "real":
+        mt5.account_info().trade_mode = 2
+    elif modify == "directory":
+        mt5.terminal_info().commondata_path = "relative"
+    elif modify == "invalid_point":
+        mt5.symbol_info(SYMBOL).point = 0
+    elif modify == "no_bars":
+        mt5.copy_rates_from_pos = lambda *_: None
+
+    with (
+        pytest.raises(ValueError, match=reason),
+        client.bridge_session(SYMBOL, client.DEFAULT_HISTORY_POLICY) as (_, _, _, read_bar),
+    ):
+        if modify == "account_changed":
+            mt5.account_info().login += 1
+        read_bar()

@@ -1,31 +1,64 @@
-# Kontrak bridge 1.0 — belum menjadi runtime
+# Bridge sinyal 1.0
 
-`config/signal.schema.json` mendeskripsikan payload logis. Transport target adalah
-CSV UTF-8 tanpa BOM, dua record: header field dan satu record data. Urutan field
-persis urutan `required` pada JSON Schema; newline LF; csv quoting standar.
-Writer kelak menulis file temporary unik pada direktori sama, flush + fsync, lalu
-os.replace ke file final di Common/Files terminal yang terverifikasi.
+AU-021 menyediakan perintah Python `run --once` dan reader `AurumBridgeRead`
+untuk MQL5. AU-022 menghubungkan hasil reader dengan AI gate dan panel EA.
+Default EA tetap signal-only, auto-trade nonaktif, dan demo-only.
 
-Timestamp integer UTC epoch seconds. `bar_open_time_utc` adalah waktu buka candle
-M15 tertutup, bukan waktu close. `account_login` string digit, simbol suffix dan
-server harus cocok persis dengan konteks EA; nomor akun hanya pada bridge lokal,
-bukan dashboard/log publik. Semua probability finite [0,1], jumlah harus dalam
-toleransi 1e-6 terhadap 1. Nilai decimal memakai titik dan bukan locale broker.
+## Publikasi dari terminal demo
 
-Checksum target SHA256 atas JSON canonical dari semua field selain checksum:
-sort_keys=true, separators=(',', ':'), ensure_ascii=true, allow_nan=false,
-encoded UTF-8. Implementasi Python/MQL5 harus membuktikan parity format angka
-dengan fixture golden sebelum kontrak dianggap siap produksi.
+```powershell
+.\.venv\Scripts\python.exe -m aurum.cli run --once --symbol XAUUSDm --history data/history.json --model-version <sha256-model>
+```
 
-Di luar JSON Schema, runtime wajib menolak: bar mismatch, generated sebelum
-bar+900, generated di masa depan, expiry <= now atau <= generated, umur melampaui
-TTL konfigurasi, model tidak di-allowlist/expired, quality != VALID, probability
-tidak finite/tidak normalized, action tidak sesuai threshold/margin model, file
-parsial, extra field, checksum mismatch, dan akun/server/symbol/timeframe berbeda.
+Gunakan bentuk input `predict` untuk histori M15/H1/H4 dan versi model tervalidasi
+dari AU-020. Jalankan sekali setelah M15 tutup dan histori tersedia. Saat
+publikasi, Python meminta bar M15 shift 1 dari terminal demo, mencocokkan
+identitas sumber dan nilai candle dengan histori inferensi, lalu memeriksa ulang
+candle, akun, server, dan direktori terminal sebelum mengganti file. Output CLI
+melaporkan `PUBLISHED` atau `NOT_READY` dengan reason code dan exit nonzero.
+Nomor akun hanya digunakan di bridge lokal. Publikasi lewat terminal real ditolak.
 
-JSON Schema saja tidak memverifikasi konteks, checksum, TTL, jumlah probability
-atau quality model. AU-020 menghasilkan diagnostik Python lokal. Saat
-model gagal, hasilnya `NOT_READY` dan `WAIT` tanpa probabilitas. AU-021
-perlu memastikan kegagalan itu menginvalidasi payload lama untuk konteks yang
-sama. Validasi transport dan integrasi EA dilacak di AU-021 dan AU-022.
-CSV v2 aurum_ai.py tidak kompatibel.
+## Format dan transaksi file
+
+- Lokasi adalah `TerminalInfo.commondata_path/Files` dari terminal yang terhubung.
+  Nama final `Aurum_ml_v1_<hex>.csv` memakai SHA-256 dari UTF-8 login, server, dan
+  simbol bersufiks, dipisahkan LF. String identitas dibandingkan persis.
+- Maksimum 4.096 byte. CSV UTF-8 tanpa BOM berisi header persis sesuai urutan
+  `required` pada [JSON Schema](../config/signal.schema.json), satu record data,
+  dan LF setelah tiap record. Field yang memuat koma atau kutip memakai quoting
+  CSV minimal dengan kutip ganda, dan kutip internal digandakan. Karakter kontrol
+  ASCII dilarang dalam field.
+- SHA-256 lowercase meliputi **byte record data sebelum koma pemisah checksum**.
+  Header, koma pemisah, checksum, dan LF akhir berada di luar hash. Kedua runtime
+  membaca hash dari representasi yang sama, termasuk bentuk desimal, notasi
+  ilmiah, dan quoting UTF-8. Checksum memeriksa integritas file lokal.
+- Writer mengunci file `.lock` per konteks dengan lock OS lalu membuat marker
+  `.blocked` sebelum inferensi. File sementara unik di direktori yang sama
+  di-flush dan di-fsync sebelum `os.replace`. Windows mendapat retry singkat
+  bila reader menahan handle. Marker baru dihapus setelah file berhasil diganti
+  dan masih valid. Kegagalan setelah marker dibuat mempertahankan marker.
+  Proses berikutnya bisa mengambil lock setelah proses sebelumnya keluar dan
+  mengganti payload; file final lama yang masih ada diblokir selama marker ada.
+  Jika writer gagal mendapat akses bahkan untuk membuat marker, ia melaporkan
+  kegagalan I/O. Reader tetap memeriksa freshness pada setiap pembacaan.
+
+## Konteks validasi MQL5
+
+`AurumBridgeRead` membaca maksimal satu file final dengan `FILE_COMMON`, memeriksa
+marker, panjang, UTF-8, bentuk CSV dan hash, lalu mengisi hasil hanya pada
+`BRIDGE_VALID`. Reader menerima konteks tepercaya dari caller: identitas account,
+server, simbol, UTC saat ini dan open M15 tertutup yang diharapkan, versi model
+yang dipin, expiry model, dan TTL. AU-022 bertanggung jawab memperoleh konteks UTC
+tersebut dari terminal dan menyediakan kebijakan model bagi EA. Timestamp server
+dan waktu Strategy Tester harus dipetakan sebelum dipakai sebagai UTC.
+CSV v2 `aurum_ai.py` tidak didukung.
+
+Timestamp wire adalah bilangan bulat detik UTC. Untuk M15 berlaku
+`bar_open + 900 <= generated <= now < expiry`. Expiry juga dibatasi oleh
+`bar_open + 900 + TTL`, candle berikutnya, dan expiry model. Dengan TTL default
+120 detik, pengulangan publikasi tidak memperpanjang jendela dari waktu close.
+Model harus cocok dengan pin SHA-256, quality harus `VALID`. Probabilitas finite
+berada di [0,1], jumlah bertoleransi 1e-6, dan action mengikuti kelas terbesar
+AU-020, dengan tie menghasilkan `WAIT`. `WAIT` yang valid merupakan hasil model.
+Input tidak valid menghasilkan reason code dan hasil reader kosong. EA
+mempertahankan gate `AI_UNAVAILABLE` ketika AI wajib sampai integrasi AU-022.
