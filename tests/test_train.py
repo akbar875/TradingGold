@@ -139,6 +139,73 @@ def test_training_report_and_holdout_are_reproducible_and_purged(run_research):
     assert new_report["holdout"]["comparisons"] != report["holdout"]["comparisons"]
 
 
+def test_register_retrain_and_predict_with_real_fitted_forest(tmp_path, capsys, monkeypatch):
+    dataset = manifest()
+    path = tmp_path / "dataset.json"
+    config = tmp_path / "settings.yaml"
+    directory = tmp_path / "models"
+    now = dataset["as_of_utc"]
+    monkeypatch.setattr("aurum.cli.time", lambda: now)
+    path.write_text(json.dumps(dataset), encoding="utf-8")
+    config.write_text("label_horizon_bars: 2\n", encoding="utf-8")
+    arguments = [
+        "--registry",
+        str(directory),
+        "--config",
+        str(config),
+    ]
+    train = [
+        "train",
+        "--register",
+        "--dataset",
+        str(path),
+        "--folds",
+        "2",
+        "--validation-bars",
+        "36",
+        "--holdout-bars",
+        "40",
+        "--embargo-bars",
+        "1",
+        *arguments,
+    ]
+    code = main(train)
+    registered = json.loads(capsys.readouterr().out)
+    assert code == 0, registered
+    assert registered["status"] == "REGISTERED"
+    version = registered["model_version"]
+    artifact = json.loads((directory / f"{version}.json").read_text(encoding="utf-8"))
+    assert sha256((directory / f"{version}.json").read_bytes()).hexdigest() == version
+    assert artifact["dataset_sha256"] == sha256(path.read_bytes()).hexdigest()
+    holdout = artifact["training_report"]["holdout"]
+    assert artifact["train_end_utc"] < holdout["evaluation_start_utc"]
+
+    code = main(["predict", "--history", str(path), "--model-version", version, *arguments])
+    predicted = json.loads(capsys.readouterr().out)
+    assert code == 0, predicted
+    assert predicted["quality_status"] == "VALID"
+
+    # The holdout can change quality evidence, but cannot fit the calibrator.
+    for bar in dataset["history"]["M15"]["bars"][180:]:
+        bar["high"], bar["low"] = 200 - bar["low"], 200 - bar["high"]
+    path.write_text(json.dumps(dataset), encoding="utf-8")
+    main(train)
+    changed = json.loads(capsys.readouterr().out)
+    a, b = registered["calibration"], changed["calibration"]
+    assert a["temperature"] == b["temperature"]
+    assert a["metrics"]["calibration_brier"] == b["metrics"]["calibration_brier"]
+    assert a["metrics"]["calibrated_brier"] != b["metrics"]["calibrated_brier"]
+    assert (directory / f"{version}.json").is_file()
+
+    config.write_text("label_horizon_bars: 2\nmodel_min_balanced_accuracy: 1.0\n", encoding="utf-8")
+    versions = set(directory.iterdir())
+    assert main(train) == 1
+    rejected = json.loads(capsys.readouterr().out)
+    assert rejected["reason_code"] == "MODEL_QUALITY_REJECTED"
+    assert "model_version" not in rejected
+    assert set(directory.iterdir()) == versions
+
+
 @pytest.mark.parametrize(
     "failure", ["missing_rules", "single_class", "wrong_source", "wrong_replay", "duplicate"]
 )

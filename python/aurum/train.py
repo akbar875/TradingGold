@@ -4,14 +4,23 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from importlib import import_module
+from statistics import mean, pstdev
 from typing import Any
 
 from aurum.config import Settings
 from aurum.contracts import Action, HistorySeries
 from aurum.labels import TrainingLabelBatch, build_training_labels
+from aurum.model_quality import (
+    CLASSES,
+    TEMPERATURES,
+    brier,
+    calibrate,
+    choose_action,
+    quality_passes,
+)
+from aurum.model_registry import export_forest
 from aurum.walk_forward import Split, walk_forward_splits
 
-CLASSES = (Action.BUY, Action.SELL, Action.WAIT)
 MODEL_PARAMETERS = {
     "n_estimators": 240,
     "max_depth": 9,
@@ -27,6 +36,14 @@ class Example:
     horizon_end_utc: int
     target: Action
     values: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class SplitEvaluation:
+    report: dict[str, Any]
+    training: list[Example]
+    probabilities: list[tuple[float, ...]]
+    actual: list[Action]
 
 
 def _examples(batch: TrainingLabelBatch) -> dict[int, Example]:
@@ -80,7 +97,7 @@ def _evaluate_split(
     examples: Mapping[int, Example],
     rules: Mapping[int, Action],
     estimator: Any,
-) -> dict[str, Any]:
+) -> SplitEvaluation:
     start = decisions[split.evaluation.start]
     training = [examples[index] for index in split.train if index in examples]
     legal = [row for row in training if row.horizon_end_utc < start]
@@ -100,17 +117,13 @@ def _evaluate_split(
     columns = {action: list(estimator.classes_).index(action) for action in CLASSES}
     actual = [row.target for row in scored]
     rules_only = [rules[row.decision_utc] for row in scored]
-    probabilities = [{action: float(row[columns[action]]) for action in CLASSES} for row in raw]
-    ml_only = [max(row, key=row.__getitem__) for row in probabilities]
+    probabilities = [tuple(float(row[columns[action]]) for action in CLASSES) for row in raw]
+    ml_only = [CLASSES[max(range(len(CLASSES)), key=row.__getitem__)] for row in probabilities]
     combined = [
         rule if rule == ml else Action.WAIT for rule, ml in zip(rules_only, ml_only, strict=True)
     ]
-    brier = sum(
-        sum((probability - (action == target)) ** 2 for action, probability in row.items())
-        for row, target in zip(probabilities, actual, strict=True)
-    ) / len(actual)
-    ml_metrics = _metrics(actual, ml_only) | {"multiclass_brier": brier}
-    return {
+    ml_metrics = _metrics(actual, ml_only) | {"multiclass_brier": brier(probabilities, actual)}
+    report = {
         "name": split.name,
         "train_start_utc": legal[0].decision_utc,
         "train_end_utc": legal[-1].decision_utc,
@@ -134,6 +147,51 @@ def _evaluate_split(
             "wait": _metrics(actual, [Action.WAIT] * len(actual)),
         },
     }
+    return SplitEvaluation(report, legal, probabilities, actual)
+
+
+def _candidate(
+    evaluations: list[SplitEvaluation], estimator: Any, settings: Settings
+) -> dict[str, Any]:
+    development = evaluations[:-1]
+    actual = [target for fold in development for target in fold.actual]
+    probabilities = [row for fold in development for row in fold.probabilities]
+    support = _counts(actual)
+    if min(support.values()) < settings.model_min_holdout_per_class:
+        raise ValueError("MODEL_CALIBRATION_SUPPORT_INSUFFICIENT")
+    scores = {
+        value: brier([calibrate(row, value) for row in probabilities], actual)
+        for value in TEMPERATURES
+    }
+    temperature = min(TEMPERATURES, key=lambda value: (scores[value], abs(1 - value)))
+    holdout = evaluations[-1]
+    prior = tuple(
+        holdout.report["train_label_balance"][action] / len(holdout.training) for action in CLASSES
+    )
+    calibrated = [calibrate(row, temperature) for row in holdout.probabilities]
+    metrics = {
+        "support": _counts(holdout.actual),
+        "calibration_support": support,
+        "calibration_brier": scores[temperature],
+        "balanced_accuracy": _metrics(holdout.actual, [choose_action(row) for row in calibrated])[
+            "balanced_accuracy"
+        ],
+        "data_coverage": holdout.report["data_coverage"],
+        "raw_brier": brier(holdout.probabilities, holdout.actual),
+        "calibrated_brier": brier(calibrated, holdout.actual),
+        "prior_brier": brier([prior] * len(holdout.actual), holdout.actual),
+    }
+    valid = quality_passes(metrics, settings)
+    result = {"temperature": temperature, "metrics": metrics, "quality_passed": valid}
+    if not valid:
+        return result
+    return result | {
+        "drift_reference": [
+            [mean(column), pstdev(column)]
+            for column in zip(*(row.values for row in holdout.training), strict=True)
+        ],
+        "forest": export_forest(estimator),
+    }
 
 
 def evaluate_history(
@@ -146,6 +204,7 @@ def evaluate_history(
     validation_bars: int,
     holdout_bars: int,
     embargo_bars: int | None = None,
+    build_candidate: bool = False,
 ) -> dict[str, Any]:
     """Fit a fresh model per fold and once on development data for final OOS evaluation."""
     if settings.random_seed >= 2**32:
@@ -175,11 +234,18 @@ def evaluate_history(
 
     parameters = MODEL_PARAMETERS | {"random_state": settings.random_seed}
     examples = _examples(batch)
+    fitted = classifier(**parameters)
     evaluations = [
-        _evaluate_split(split, decisions, examples, rules, classifier(**parameters))
+        _evaluate_split(
+            split,
+            decisions,
+            examples,
+            rules,
+            fitted if split.name == "holdout" else classifier(**parameters),
+        )
         for split in splits
     ]
-    return {
+    report = {
         "report_schema_version": "1.0",
         "model": "RandomForestClassifier",
         "scikit_learn_version": library.__version__,
@@ -207,6 +273,9 @@ def evaluate_history(
         "eligible_labeled_rows": len(examples),
         "label_balance": _counts([row.target for row in examples.values()]),
         "label_reason_counts": dict(Counter(row.reason_code for row in batch.labels)),
-        "folds": evaluations[:-1],
-        "holdout": evaluations[-1],
+        "folds": [evaluation.report for evaluation in evaluations[:-1]],
+        "holdout": evaluations[-1].report,
     }
+    if build_candidate:
+        report["candidate"] = _candidate(evaluations, fitted, settings)
+    return report

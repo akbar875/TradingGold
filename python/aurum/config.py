@@ -77,6 +77,13 @@ class Settings:
     label_barrier_atr: float = 1.5
     random_seed: int = 42
     signal_ttl_seconds: int = 120
+    model_ttl_seconds: int = 604800
+    model_min_holdout_per_class: int = 5
+    model_min_balanced_accuracy: float = 0.42
+    model_max_brier: float = 0.65
+    model_min_holdout_coverage: float = 0.60
+    model_drift_window: int = 32
+    model_max_drift_z: float = 6.0
     history_max_bar_move_percent: float = 10.0
     history_session_closures_utc: tuple[tuple[int, int], ...] = ()
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
@@ -104,6 +111,12 @@ class Settings:
             raise ValueError("CONFIG_SCHEMA_OR_TIMEFRAME_UNSUPPORTED")
         if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
             raise ValueError("CONFIG_FEATURE_SCHEMA_UNSUPPORTED")
+        if (
+            self.model_min_balanced_accuracy > 1
+            or self.model_min_holdout_coverage > 1
+            or self.model_max_brier > 2
+        ):
+            raise ValueError("CONFIG_MODEL_POLICY_INVALID")
         if not self.symbol or any(
             c.isspace() or not c.isprintable() or c in "/\\," for c in self.symbol
         ):

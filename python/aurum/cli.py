@@ -6,21 +6,122 @@ import platform
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from time import time
+from typing import Any
 
 from aurum import __version__
 from aurum.config import Settings, load_config
 from aurum.data_quality import TIMEFRAME_SECONDS
+from aurum.model_quality import CLASSES
+from aurum.model_registry import digest, feature_hash, publish_model, training_config_hash
 from aurum.mt5_client import diagnose, fetch_history
-from aurum.research_input import load_research_input
+from aurum.predict import predict_latest
+from aurum.research_input import load_inference_history, load_research_input
 from aurum.train import evaluate_history
 
 RESEARCH = ("train", "evaluate")
 PENDING = {
-    "predict": "AU-020/AU-021",
-    "run": "AU-020/AU-021",
+    "run": "AU-021",
     "backtest": "AU-023",
     "export-signals": "AU-024",
 }
+REGISTRY = Path("models")
+
+
+def _register(
+    report: dict[str, Any],
+    status: dict[str, Any],
+    dataset_sha: str,
+    settings: Settings,
+    directory: Path,
+) -> int:
+    candidate = report.pop("candidate")
+    evidence = {"temperature": candidate["temperature"], "metrics": candidate["metrics"]}
+    if not candidate["quality_passed"]:
+        print(
+            json.dumps(
+                {
+                    **status,
+                    "status": "NOT_READY",
+                    "reason_code": "MODEL_QUALITY_REJECTED",
+                    "quality_status": "DEGRADED",
+                    "calibration": evidence,
+                },
+                allow_nan=False,
+            )
+        )
+        return 1
+    created = int(time())
+    data_end = report["last_decision_utc"]
+    expiry = data_end + settings.model_ttl_seconds
+    if report["as_of_utc"] > created:
+        raise ValueError("MODEL_TRAINING_CUTOFF_IN_FUTURE")
+    if expiry <= created:
+        raise ValueError("MODEL_TRAINING_DATA_EXPIRED")
+    artifact = {
+        "artifact_schema": "1.0",
+        "class_order": list(CLASSES),
+        "feature_schema_sha256": feature_hash(),
+        "dataset_sha256": dataset_sha,
+        "settings_sha256": digest(settings.to_dict()),
+        "training_config_sha256": training_config_hash(settings),
+        "source": [report["provider"], report["server"], report["symbol"], "M15", report["point"]],
+        "train_start_utc": report["holdout"]["train_start_utc"],
+        "train_end_utc": report["holdout"]["train_end_utc"],
+        "data_end_utc": data_end,
+        "generated_utc": created,
+        "expires_utc": expiry,
+        "forest": candidate["forest"],
+        "drift_reference": candidate["drift_reference"],
+        "training_report": report,
+        **evidence,
+    }
+    version = publish_model(directory, artifact)
+    print(
+        json.dumps(
+            {
+                **status,
+                "status": "REGISTERED",
+                "quality_status": "VALID",
+                "model_version": version,
+                "expiry_utc": expiry,
+                "calibration": evidence,
+            },
+            allow_nan=False,
+        )
+    )
+    return 0
+
+
+def _predict(args: argparse.Namespace, settings: Settings) -> int:
+    status = {"mode": "SIGNAL_ONLY", "execution_available": False}
+    try:
+        if args.history is None:
+            raise ValueError("MODEL_HISTORY_REQUIRED")
+        history = load_inference_history(args.history)
+        result = predict_latest(
+            history,
+            directory=args.registry,
+            version=args.model_version,
+            now_utc=int(time()),
+            settings=settings,
+        )
+    except ValueError as exc:
+        print(
+            json.dumps(
+                {
+                    **status,
+                    "status": "NOT_READY",
+                    "action": "WAIT",
+                    "quality_status": "DEGRADED",
+                    "reason_code": str(exc),
+                    "require_ai": settings.require_ai,
+                }
+            )
+        )
+        return 1
+    print(json.dumps({**status, **result}, allow_nan=False))
+    return 0
 
 
 def _research(args: argparse.Namespace, settings: Settings) -> int:
@@ -36,7 +137,10 @@ def _research(args: argparse.Namespace, settings: Settings) -> int:
             validation_bars=args.validation_bars,
             holdout_bars=args.holdout_bars,
             embargo_bars=args.embargo_bars,
+            build_candidate=args.command == "train" and args.register,
         )
+        if args.command == "train" and args.register:
+            return _register(report, status, dataset.sha256, settings, args.registry)
         print(
             json.dumps(
                 {
@@ -64,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aurum MT5 — scaffolding SIGNAL ONLY")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "fetch-data", "show-config", *RESEARCH, *PENDING):
+    for name in ("doctor", "fetch-data", "show-config", "predict", *RESEARCH, *PENDING):
         sub = commands.add_parser(name)
         sub.add_argument("--config", type=Path, default=Path("config/default.yaml"))
         sub.add_argument("--symbol")
@@ -72,6 +176,13 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--offline", action="store_true")
         if name in ("predict", "run"):
             sub.add_argument("--once", action="store_true")
+        if name in ("train", "predict"):
+            sub.add_argument("--registry", type=Path, default=REGISTRY)
+        if name == "train":
+            sub.add_argument("--register", action="store_true")
+        if name == "predict":
+            sub.add_argument("--history", type=Path)
+            sub.add_argument("--model-version")
         if name == "fetch-data":
             sub.add_argument("--bars", type=int, default=10000)
             sub.add_argument("--timeframe", choices=TIMEFRAME_SECONDS)
@@ -94,6 +205,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command in RESEARCH:
         return _research(args, settings)
+    if args.command == "predict":
+        return _predict(args, settings)
     if args.command in PENDING:
         print(
             json.dumps(

@@ -40,5 +40,12 @@ label_horizon_bars: 8
 label_barrier_atr: 1.5
 random_seed: 42
 signal_ttl_seconds: 120
+model_ttl_seconds: 604800
+model_min_holdout_per_class: 5
+model_min_balanced_accuracy: 0.42
+model_max_brier: 0.65
+model_min_holdout_coverage: 0.60
+model_drift_window: 32
+model_max_drift_z: 6.0
 history_max_bar_move_percent: 10.0
 history_session_closures_utc: []

@@ -24,5 +24,8 @@ tidak finite/tidak normalized, action tidak sesuai threshold/margin model, file
 parsial, extra field, checksum mismatch, dan akun/server/symbol/timeframe berbeda.
 
 JSON Schema saja tidak memverifikasi konteks, checksum, TTL, jumlah probability
-atau quality model. AU-020/021/022 tetap OPEN sampai writer/parser dan tes negatif
-Python serta MetaEditor tersedia. CSV v2 aurum_ai.py tidak kompatibel.
+atau quality model. AU-020 menghasilkan diagnostik Python lokal. Saat
+model gagal, hasilnya `NOT_READY` dan `WAIT` tanpa probabilitas. AU-021
+perlu memastikan kegagalan itu menginvalidasi payload lama untuk konteks yang
+sama. Validasi transport dan integrasi EA dilacak di AU-021 dan AU-022.
+CSV v2 aurum_ai.py tidak kompatibel.
