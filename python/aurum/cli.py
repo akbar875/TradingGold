@@ -10,18 +10,25 @@ from time import time
 from typing import Any
 
 from aurum import __version__
+from aurum.bridge import (
+    BAR_SECONDS,
+    BridgeContext,
+    encode_signal,
+    publication,
+    replace_signal,
+    signal_filename,
+)
 from aurum.config import Settings, load_config
 from aurum.data_quality import TIMEFRAME_SECONDS
 from aurum.model_quality import CLASSES
 from aurum.model_registry import digest, feature_hash, publish_model, training_config_hash
-from aurum.mt5_client import diagnose, fetch_history
+from aurum.mt5_client import bridge_session, diagnose, fetch_history
 from aurum.predict import predict_latest
 from aurum.research_input import load_inference_history, load_research_input
 from aurum.train import evaluate_history
 
 RESEARCH = ("train", "evaluate")
 PENDING = {
-    "run": "AU-021",
     "backtest": "AU-023",
     "export-signals": "AU-024",
 }
@@ -124,6 +131,65 @@ def _predict(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _run_bridge(args: argparse.Namespace, settings: Settings) -> int:
+    status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
+    if not args.once:
+        print(json.dumps({**status, "status": "NOT_READY", "reason_code": "BRIDGE_ONCE_REQUIRED"}))
+        return 2
+    try:
+        with bridge_session(settings.symbol, settings.history_policy()) as terminal:
+            common, login, server, read_bar = terminal
+            path = common / signal_filename(login, server, settings.symbol)
+            with publication(path):
+                if args.history is None:
+                    raise ValueError("MODEL_HISTORY_REQUIRED")
+                history = load_inference_history(args.history)
+                candle, point = read_bar()
+                m15 = history["M15"]
+                if (m15.provider, m15.server, m15.symbol, m15.point) != (
+                    "MetaTrader5",
+                    server,
+                    settings.symbol,
+                    point,
+                ):
+                    raise ValueError("BRIDGE_HISTORY_SOURCE_MISMATCH")
+                if not m15.bars or m15.bars[-1] != candle:
+                    raise ValueError("BRIDGE_HISTORY_BAR_MISMATCH")
+                result = predict_latest(
+                    history,
+                    directory=args.registry,
+                    version=args.model_version,
+                    now_utc=int(time()),
+                    settings=settings,
+                )
+                if read_bar() != (candle, point):
+                    raise ValueError("BRIDGE_BAR_CHANGED")
+                bar = candle.time
+                model_expiry = result["expiry_utc"]
+                result["expiry_utc"] = min(
+                    model_expiry, bar + BAR_SECONDS + settings.signal_ttl_seconds
+                )
+                context = BridgeContext(
+                    login,
+                    server,
+                    settings.symbol,
+                    bar,
+                    int(time()),
+                    args.model_version,
+                    model_expiry,
+                    settings.signal_ttl_seconds,
+                )
+                replace_signal(path, encode_signal(result, context))
+                if int(time()) >= result["expiry_utc"]:
+                    raise ValueError("BRIDGE_STALE")
+    except (OSError, ValueError) as exc:
+        reason = "BRIDGE_IO" if isinstance(exc, OSError) else str(exc)
+        print(json.dumps({**status, "status": "NOT_READY", "reason_code": reason}))
+        return 1
+    print(json.dumps({**status, "status": "PUBLISHED", "reason_code": "BRIDGE_PUBLISHED"}))
+    return 0
+
+
 def _research(args: argparse.Namespace, settings: Settings) -> int:
     status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
     try:
@@ -168,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aurum MT5 — scaffolding SIGNAL ONLY")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "fetch-data", "show-config", "predict", *RESEARCH, *PENDING):
+    for name in ("doctor", "fetch-data", "show-config", "predict", "run", *RESEARCH, *PENDING):
         sub = commands.add_parser(name)
         sub.add_argument("--config", type=Path, default=Path("config/default.yaml"))
         sub.add_argument("--symbol")
@@ -176,11 +242,11 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--offline", action="store_true")
         if name in ("predict", "run"):
             sub.add_argument("--once", action="store_true")
-        if name in ("train", "predict"):
+        if name in ("train", "predict", "run"):
             sub.add_argument("--registry", type=Path, default=REGISTRY)
         if name == "train":
             sub.add_argument("--register", action="store_true")
-        if name == "predict":
+        if name in ("predict", "run"):
             sub.add_argument("--history", type=Path)
             sub.add_argument("--model-version")
         if name == "fetch-data":
@@ -207,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         return _research(args, settings)
     if args.command == "predict":
         return _predict(args, settings)
+    if args.command == "run":
+        return _run_bridge(args, settings)
     if args.command in PENDING:
         print(
             json.dumps(

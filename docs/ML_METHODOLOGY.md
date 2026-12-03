@@ -191,5 +191,6 @@ Model baru tidak otomatis mengganti versi yang dipilih operator.
   `WAIT`, dan reason code tanpa field probabilitas.
 
 CLI menghasilkan diagnostik lokal dengan `execution_available=false`.
-Loop per bar dan publikasi Common Files dikerjakan pada AU-021. AU-022
-menggabungkan diagnostik model dengan setup teknikal dan risk gate EA.
+`run --once` menerbitkan prediksi M15 tertutup ke Common Files sesuai
+[kontrak AU-021](SIGNAL_SCHEMA.md). AU-022 menggabungkan hasil validasi bridge
+dengan setup teknikal dan risk gate EA.

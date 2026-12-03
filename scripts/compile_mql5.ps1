@@ -1,6 +1,7 @@
 param(
     [string]$MetaEditor = $env:METAEDITOR_PATH,
-    [int]$TimeoutSeconds = 120
+    [int]$TimeoutSeconds = 120,
+    [string]$StandardInclude
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -40,7 +41,17 @@ try {
     $buildRoot = Join-Path $runDir "MQL5"
     New-Item -ItemType Directory -Force (Join-Path $buildRoot "Experts") | Out-Null
     Copy-Item -LiteralPath $originalSource -Destination (Join-Path $buildRoot "Experts")
-    Copy-Item -LiteralPath $originalInclude -Destination $buildRoot -Recurse
+    $buildInclude = Join-Path $buildRoot "Include"
+    New-Item -ItemType Directory -Force $buildInclude | Out-Null
+    if (!$StandardInclude) {
+        $StandardInclude = Join-Path (Split-Path $MetaEditor -Parent) "MQL5/Include"
+    }
+    # /include overrides the terminal Include root, so stage its standard library as well.
+    if (Test-Path -LiteralPath $StandardInclude -PathType Container) {
+        Get-ChildItem -LiteralPath $StandardInclude -Exclude "Aurum" |
+            Copy-Item -Destination $buildInclude -Recurse
+    }
+    Get-ChildItem -LiteralPath $originalInclude | Copy-Item -Destination $buildInclude -Recurse
     $source = Join-Path $buildRoot "Experts/$sourceName"
     $log = [IO.Path]::ChangeExtension($source, ".log")
     $binary = [IO.Path]::ChangeExtension($source, ".ex5")
@@ -59,7 +70,8 @@ try {
     $proc.Refresh()
     $exitCode = $proc.ExitCode
     $reason = "COMPILER_EXIT_NONZERO"
-    if ($exitCode -ne 0) { throw "Compiler exit nonzero." }
+    # MetaEditor can return the number of compiled files (1) for a clean compile.
+    if ($exitCode -notin @(0, 1)) { throw "Compiler exit di luar kontrak satu file." }
     $reason = "LOG_INVALID"
     if (!(Test-Path -LiteralPath $log -PathType Leaf)) { throw "Log compiler tidak tersedia." }
     $logText = Get-Content -LiteralPath $log -Raw

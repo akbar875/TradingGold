@@ -24,6 +24,11 @@ Atau jalankan dari root repo:
 Script menyalin source dan Include ke workspace unik
 `reports/mql5/<run-id>/MQL5/`, lalu memakai `/compile`, `/include` dan `/log`
 sesuai [CLI resmi MetaEditor](https://www.metatrader5.com/en/metaeditor/help/beginning/integration_ide).
+Runner mengambil standard library dari `MQL5/Include` di samping executable.
+Jika data terminal berada di direktori profil Windows, gunakan
+`-StandardInclude <folder-data-terminal>/MQL5/Include`.
+Untuk compile satu file, MetaEditor dapat mengembalikan proses exit 1.
+Runner memeriksa ringkasan compiler dan EX5 baru sebelum melaporkan PASS.
 Tidak menginstal atau menjalankan terminal, tidak mengubah EX5 lama di source,
 dan tidak menyalin hasil build ke terminal. Lokasi log dan EX5 hasil build
 dicetak pada `reports/mql5-status.txt`; setelah PASS, salin EX5 tersebut ke

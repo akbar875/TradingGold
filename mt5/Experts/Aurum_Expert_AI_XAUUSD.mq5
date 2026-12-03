@@ -4,6 +4,7 @@
 
 #include <Aurum/Status.mqh>
 #include <Aurum/Signals.mqh>
+#include <Aurum/SignalBridge.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
 #include <Aurum/PositionManagement.mqh>
@@ -707,6 +708,7 @@ void OnTick()
                                          EnumToString(regime.direction),EnumToString(regime.reason));
    AurumSetupResult setup;
    AurumSetupHistory history;
+   ZeroMemory(history);
    MqlTick quote;
    if(!SymbolInfoTick(_Symbol,quote))
       ZeroMemory(quote);

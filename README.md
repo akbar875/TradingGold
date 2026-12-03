@@ -109,10 +109,12 @@ Gunakan `train --register` untuk menyimpan kandidat yang lolos quality gate.
 menghasilkan diagnostik probabilitas untuk M15 tertutup terbaru. Lihat
 [kalibrasi, registry, dan cara menjalankan prediksi](docs/ML_METHODOLOGY.md#registry-dan-inferensi-au-020).
 
-33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah produk akhir
-`run`, `backtest`, `export-signals`
-sudah mempunyai antarmuka CLI, tetapi mengembalikan `NOT_IMPLEMENTED` dan exit 2.
-Jangan mengartikannya sebagai pipeline yang sudah berjalan.
+`run --once` memeriksa terminal demo dan menerbitkan prediksi untuk M15 tertutup
+ke Common Files. Reader MQL5 memvalidasi file secara terpisah. AI gate dan panel
+EA mengikuti AU-022. Lihat [kontrak dan perintah bridge](docs/SIGNAL_SCHEMA.md).
+
+33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah
+`backtest` dan `export-signals` mengembalikan `NOT_IMPLEMENTED` dan exit 2.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/publish_issues.py --dry-run --provider auto
