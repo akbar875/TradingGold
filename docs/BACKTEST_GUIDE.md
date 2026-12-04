@@ -129,4 +129,53 @@ posisi pada titik tertentu dalam bar, termasuk gap exit pada open.
 Input yang ditolak menghasilkan `NOT_READY`, exit 1, dan tanpa laporan baru.
 CLI riset selalu melaporkan `WAIT` dan `execution_available=false`. Laporan
 fixture adalah bukti perilaku simulator. Belum ada hasil backtest broker atau
-forward demo terverifikasi. `export-signals` untuk MT5 menunggu AU-024.
+forward demo terverifikasi.
+
+## Replay prediksi OOS di Strategy Tester (AU-024)
+
+```powershell
+python -m aurum.cli evaluate --dataset data/research.json --include-oos > reports/oos.json
+python -m aurum.cli export-signals --oos reports/oos.json --fold holdout --output reports/replay.csv
+```
+
+Pakai konfigurasi dan simbol yang sama untuk kedua perintah. `--fold` memilih
+`holdout` (default) atau satu `fold_N` dari laporan yang baru dibuat. Laporan lama
+tanpa probabilitas per bar perlu dibuat ulang. Prediksi memakai Random Forest
+yang dibekukan untuk fold tersebut, dengan label training selesai sebelum awal
+fold. Probabilitas replay adalah output mentah model riset. Tie menghasilkan
+`WAIT`. Bar yang fiturnya invalid menghasilkan baris `INVALID,WAIT` tanpa
+probabilitas. Bar tetap diekspor saat label evaluasinya belum tersedia.
+
+1. Pindahkan `reports/replay.csv` ke `Terminal/Common/Files` dengan nama
+   `tester_file` yang dicetak CLI. Atur `InpTesterReplaySha256` ke `sha256` dari
+   keluaran yang sama. SHA-256 memin seluruh isi file yang dibaca EA.
+2. Di Strategy Tester pilih simbol persis, M15, periode di dalam fold, dan
+   agen lokal tanpa optimisasi. Gunakan `Signal_Only`, set `InpRequireAI=true`,
+   dan samakan `InpAISignalTtlSeconds` dengan `signal_ttl_seconds` saat ekspor.
+   Biarkan news guard aktif. Tanpa data kalender fixture yang mencakup waktu
+   tersebut, news wajib menghasilkan `NEWS_UNKNOWN` dan memblokir entry.
+3. Set `InpTesterReplayServerOffsetMinutes` ke selisih **waktu server − UTC** yang
+   diketahui dari histori broker untuk periode uji, misalnya `120` untuk UTC+2.
+   Gunakan periode dengan offset tetap dan jalankan periode yang melintasi
+   perubahan DST dalam run terpisah. Tester menyimulasikan `TimeGMT()` dengan
+   waktu server, sehingga offset tidak dapat diverifikasi otomatis oleh EA.
+4. Ambil entri `OOS_REPLAY|` dari Journal. Cocokkan `decision_utc`, versi model,
+   status reader, aksi model, dan probabilitas dengan CSV. Log juga menyimpan
+   keputusan EA dan reason code dipisah koma pada tick pertama yang diproses
+   di tiap M15. Urutan kolom adalah `decision_utc|model_version|status|model_action|p_buy|p_sell|p_wait|ea_action|reasons`.
+   Gunakan setelan, histori, model tick, dan file yang sama saat mengulang run.
+
+Protokol `AURUM_OOS_1` memakai ASCII/LF (maksimum 8 MiB). Baris pertama berisi
+versi schema, simbol, versi model, waktu akhir horizon training terakhir, dan
+TTL. Header berikutnya adalah `decision_utc,ai_status,action,p_buy,p_sell,p_wait`.
+Satu baris dibaca hanya untuk penutupan M15 yang cocok persis, pada tick yang
+berada dalam TTL. Simbol atau checksum salah, isi malformed dan timestamp
+duplikat menggagalkan inisialisasi. Bar yang hilang, invalid, atau sudah melewati
+TTL menghasilkan status replay spesifik dan `WAIT`. Tidak ada akses Python live,
+WebRequest, atau kalender MT5 dari jalur replay.
+
+Paritas dengan `backtest --oos` berlaku pada aksi dan status ML untuk fold dan
+waktu yang sama. Strategy Tester menjalankan gate EA terhadap tick dan spesifikasi
+simbol lokal dalam signal-only. Simulasi Python memakai OHLC, biaya eksplisit, dan
+SL-first saat urutan intrabar tidak diketahui. Jurnal trade, fill dan P/L dari
+simulasi Python berada di luar perbandingan replay ini. [Waktu Strategy Tester](https://www.mql5.com/en/book/automation/tester/tester_time)

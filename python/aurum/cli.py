@@ -29,12 +29,10 @@ from aurum.model_registry import digest, feature_hash, publish_model, training_c
 from aurum.mt5_client import bridge_session, diagnose, fetch_history
 from aurum.predict import predict_latest
 from aurum.research_input import load_inference_history, load_research_input
+from aurum.tester_replay import encode_replay
 from aurum.train import evaluate_history
 
 RESEARCH = ("train", "evaluate")
-PENDING = {
-    "export-signals": "AU-024",
-}
 REGISTRY = Path("models")
 
 
@@ -284,6 +282,33 @@ def _backtest(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _export_signals(args: argparse.Namespace, settings: Settings) -> int:
+    status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
+    try:
+        if args.output.resolve() in {args.oos.resolve(), args.config.resolve()}:
+            raise ValueError("REPLAY_OUTPUT_IS_INPUT")
+        payload, model, rows = encode_replay(args.oos, args.fold, settings)
+        checksum = sha256(payload).hexdigest()
+        replace_signal(args.output, payload)
+    except (OSError, ValueError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "REPLAY_IO"
+        print(json.dumps({**status, "status": "NOT_READY", "reason_code": reason}))
+        return 1
+    print(
+        json.dumps(
+            {
+                **status,
+                "status": "EXPORTED",
+                "model_version": model,
+                "sha256": checksum,
+                "rows": rows,
+                "tester_file": f"Aurum_oos_{checksum}.csv",
+            }
+        )
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aurum MT5 — scaffolding SIGNAL ONLY")
     parser.add_argument("--version", action="version", version=__version__)
@@ -295,8 +320,8 @@ def main(argv: list[str] | None = None) -> int:
         "predict",
         "run",
         "backtest",
+        "export-signals",
         *RESEARCH,
-        *PENDING,
     ):
         sub = commands.add_parser(name)
         sub.add_argument("--config", type=Path, default=Path("config/default.yaml"))
@@ -327,6 +352,10 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--dataset", type=Path, required=True)
             sub.add_argument("--output", type=Path)
             sub.add_argument("--oos", type=Path)
+        if name == "export-signals":
+            sub.add_argument("--oos", type=Path, required=True)
+            sub.add_argument("--fold", default="holdout")
+            sub.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         settings = load_config(args.config)
@@ -346,18 +375,8 @@ def main(argv: list[str] | None = None) -> int:
         return _predict(args, settings)
     if args.command == "run":
         return _run_bridge(args, settings)
-    if args.command in PENDING:
-        print(
-            json.dumps(
-                {
-                    "status": "NOT_IMPLEMENTED",
-                    "issue": PENDING[args.command],
-                    "action": "WAIT",
-                    "execution_available": False,
-                }
-            )
-        )
-        return 2
+    if args.command == "export-signals":
+        return _export_signals(args, settings)
     status = {
         "version": __version__,
         "python": platform.python_version(),
