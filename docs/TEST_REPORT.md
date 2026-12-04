@@ -522,6 +522,8 @@ mengubah candle masa depan dan memeriksa keputusan sebelumnya tetap identik.
 
 ## AU-024 — ekspor dan replay prediksi OOS
 
+Implementasi dan review penerimaan ada di [PR #56](https://github.com/akbar875/TradingGold/pull/56).
+
 Suite offline Windows **PASS**, 347 tes, Ruff, mypy, doctor offline, dan ambang
 coverage safety. Tes mencakup ekspor deterministik, prediksi sebelum label
 masa depan tersedia, invariansi prediksi saat histori setelah keputusan berubah,

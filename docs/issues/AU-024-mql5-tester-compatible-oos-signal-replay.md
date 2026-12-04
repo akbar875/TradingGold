@@ -1,10 +1,11 @@
 # [AU-024] MQL5 tester-compatible OOS signal replay
 
-- Status: OPEN
+- Status: DONE (offline dan fixture native)
 - Priority: P1
 - Epic / label: area:backtest, priority:P1, type:feature
 - Dependencies: AU-021, AU-023
 - Publication: [GitHub #24](https://github.com/akbar875/TradingGold/issues/24)
+- PR/commit: [PR #56](https://github.com/akbar875/TradingGold/pull/56)
 
 ## Latar belakang
 
@@ -25,7 +26,7 @@ dan [bukti pengujian](../TEST_REPORT.md#au-024--ekspor-dan-replay-prediksi-oos).
 - [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
 - [x] Tambahkan kasus positif, negatif, dan regression yang relevan.
 - [x] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
 
 ## Acceptance criteria
 
