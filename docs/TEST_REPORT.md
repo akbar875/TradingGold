@@ -498,6 +498,28 @@ Panel EA interaktif, Strategy Tester dan broker demo **NOT RUN**. Uji native
 menjalankan script fixture offline. Pemetaan waktu pada feed broker nyata
 dan pengiriman order demo masih memerlukan sesi broker pengujian terpisah.
 
+## AU-023 — backtest Python offline
+
+[PR #55](https://github.com/akbar875/TradingGold/pull/55) menambahkan simulator
+M15 berbasis replay, jurnal trade dan penolakan, equity curve, serta prediksi OOS
+per bar untuk validasi silang. Runner CI `python scripts/test_offline.py`
+lulus di Windows dengan Python 3.12.14 dan extra ML.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Pytest | **PASS**, 344 tes termasuk verifikasi hash keenam berkas baseline |
+| Ruff lint dan format, mypy strict, doctor offline | **PASS** |
+| Coverage safety minimal 90% | **PASS**, config 98%, CLI 91%, data quality 99%, MT5 client 99% |
+| MetaEditor dan Strategy Tester | **NOT RUN**, perubahan AU-023 ada pada jalur riset Python |
+| Backtest memakai histori broker dan forward demo | **NOT RUN**, pengujian ini memakai fixture sintetis |
+
+Fixture memeriksa BUY/SELL, spread dari bar tertutup sebelumnya, slippage, komisi,
+swap per lot, stop-first pada bar ambigu, gap stop, dan rekonsiliasi net P/L,
+drawdown, profit factor, serta expectancy R. Jalur negatif mencakup sinyal
+terlambat, data gap, replay tidak lengkap, mismatch OOS, guard news dan AI, serta
+penolakan stop, volume, leverage, margin, dan budget risiko. Tes ekspor OOS
+mengubah candle masa depan dan memeriksa keputusan sebelumnya tetap identik.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

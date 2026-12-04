@@ -1,10 +1,11 @@
 # [AU-023] Backtest Python cost-aware dan trade journal
 
-- Status: IN_PROGRESS (implementasi lokal, verifikasi dan PR berlangsung)
+- Status: DONE (simulator dan replay terverifikasi offline)
 - Priority: P0
 - Epic / label: area:backtest, priority:P0, type:feature
 - Dependencies: AU-011, AU-019
 - Publication: [GitHub #23](https://github.com/akbar875/TradingGold/issues/23)
+- PR/commit: [PR #55](https://github.com/akbar875/TradingGold/pull/55), implementasi `224cd78`.
 
 ## Latar belakang
 
@@ -25,14 +26,15 @@ Lihat [panduan backtest](../BACKTEST_GUIDE.md).
 - [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
 - [x] Tambahkan kasus positif, negatif, dan regression yang relevan.
 - [x] Dokumentasikan manifest, asumsi simulasi, dan konfigurasi broker.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
 - [x] Jurnal, net P/L, DD, PF dan expectancy R dihasilkan oleh simulator.
       Fixture merekonsiliasi biaya dan menguji perubahan data masa depan.
 - [x] Input invalid menghasilkan `NOT_READY` tanpa laporan sukses.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
+- [x] Suite offline **PASS** dengan 344 tes. MetaEditor, Strategy Tester, backtest
+      broker dan forward demo **NOT RUN**. Lihat [laporan](../TEST_REPORT.md#au-023--backtest-python-offline).
 - [x] Dokumentasi menjelaskan model OHLC, keterbatasan dan bukti fixture.
 
 ## Skenario tes
