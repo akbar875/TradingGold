@@ -74,7 +74,7 @@ def run_research(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("aurum.cli.diagnose", forbid_broker)
     monkeypatch.setattr("aurum.cli.fetch_history", forbid_broker)
 
-    def run(data, command="train"):
+    def run(data, command="train", *options):
         text = data if isinstance(data, str) else json.dumps(data)
         data_path.write_text(text, encoding="utf-8")
         args = [
@@ -91,11 +91,38 @@ def run_research(tmp_path, capsys, monkeypatch):
             "40",
             "--embargo-bars",
             "1",
+            *options,
         ]
         exit_code = main(args)
         return exit_code, json.loads(capsys.readouterr().out)
 
     return run
+
+
+def test_oos_replay_uses_features_even_without_future_labels(run_research):
+    dataset = manifest()
+    code, result = run_research(dataset, "evaluate", "--include-oos")
+    assert code == 0, result
+    report = result["report"]
+    holdout = report["holdout"]
+    replay = holdout["oos_replay"]
+    rows = replay["decisions"]
+    assert holdout["train_max_horizon_end_utc"] < rows[0]["decision_utc"]
+    assert len(replay["model_version"]) == 64
+    assert len(rows) == holdout["evaluation_bars"] == 40
+    assert len(rows) > holdout["evaluation_rows"]
+    assert rows[-1]["decision_utc"] == dataset["as_of_utc"]
+    assert rows[-1]["ai_status"] == "VALID"
+
+    # Change future observations while keeping every split boundary fixed.
+    dataset["history"]["M15"]["bars"][-1].update(high=104, low=99.5)
+    code, changed = run_research(dataset, "evaluate", "--include-oos")
+    assert code == 0, changed
+    changed_report = changed["report"]
+    assert changed_report["folds"] == report["folds"]
+    changed_replay = changed_report["holdout"]["oos_replay"]
+    assert changed_replay["model_version"] == replay["model_version"]
+    assert changed_replay["decisions"][:-1] == rows[:-1]
 
 
 def test_training_report_and_holdout_are_reproducible_and_purged(run_research):

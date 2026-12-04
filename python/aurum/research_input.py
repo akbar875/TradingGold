@@ -31,22 +31,22 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return values
 
 
-def _text(value: Any) -> str:
+def research_text(value: Any) -> str:
     if not isinstance(value, str) or not value.strip() or not value.isprintable():
         raise ValueError("RESEARCH_METADATA_INVALID")
     return value
 
 
-def _series(frame: Any, timeframe: str) -> HistorySeries:
+def parse_history_series(frame: Any, timeframe: str) -> HistorySeries:
     if (frame["status"], frame["timeframe"]) != ("READY", timeframe):
         raise ValueError("RESEARCH_HISTORY_NOT_READY")
     raw_bars = frame["bars"]
     if not isinstance(raw_bars, list) or not raw_bars:
         raise ValueError("RESEARCH_HISTORY_INVALID")
     return HistorySeries(
-        _text(frame["source"]["provider"]),
-        _text(frame["source"]["server"]),
-        _text(frame["symbol"]),
+        research_text(frame["source"]["provider"]),
+        research_text(frame["source"]["server"]),
+        research_text(frame["symbol"]),
         timeframe,
         frame["point"],
         tuple(Bar(**{key: bar[key] for key in _BAR_KEYS}) for bar in raw_bars),
@@ -75,31 +75,41 @@ def _costs(values: Any) -> dict[str, Any]:
         value = values[key]
         if type(value) not in (int, float) or not isfinite(value) or value < 0:
             raise ValueError("RESEARCH_COST_ASSUMPTIONS_INVALID")
-    return values | {"currency": _text(values["currency"]), "spread": "history_points"}
+    return values | {"currency": research_text(values["currency"]), "spread": "history_points"}
 
 
-def _load_document(path: Path) -> tuple[Any, bytes]:
+def read_research_json(path: Path) -> tuple[Any, bytes]:
     try:
         raw = path.read_bytes()
     except OSError as exc:
         raise ValueError("RESEARCH_INPUT_UNREADABLE") from exc
     try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object), raw
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("RESEARCH_INPUT_INVALID") from exc
+
+
+def load_research_document(path: Path) -> tuple[Any, bytes]:
+    data, raw = read_research_json(path)
+    try:
         if data["schema_version"] != "1.0":
             raise ValueError("RESEARCH_SCHEMA_UNSUPPORTED")
         return data, raw
-    except (UnicodeError, json.JSONDecodeError, KeyError, TypeError, RecursionError) as exc:
+    except (KeyError, TypeError) as exc:
         raise ValueError("RESEARCH_INPUT_INVALID") from exc
 
 
 def _history(frames: Any) -> dict[str, HistorySeries]:
     if set(frames) != set(TIMEFRAME_SECONDS):
         raise ValueError("RESEARCH_TIMEFRAMES_INVALID")
-    return {timeframe: _series(frames[timeframe], timeframe) for timeframe in TIMEFRAME_SECONDS}
+    return {
+        timeframe: parse_history_series(frames[timeframe], timeframe)
+        for timeframe in TIMEFRAME_SECONDS
+    }
 
 
 def load_inference_history(path: Path) -> dict[str, HistorySeries]:
-    data, _ = _load_document(path)
+    data, _ = load_research_document(path)
     try:
         return _history(data["history"])
     except (KeyError, TypeError, OverflowError) as exc:
@@ -107,7 +117,7 @@ def load_inference_history(path: Path) -> dict[str, HistorySeries]:
 
 
 def load_research_input(path: Path) -> ResearchInput:
-    data, raw = _load_document(path)
+    data, raw = load_research_document(path)
     try:
         replay = data["rules_replay"]
         history = _history(data["history"])
@@ -122,7 +132,7 @@ def load_research_input(path: Path) -> ResearchInput:
             history,
             data["as_of_utc"],
             _rules(replay["actions"]),
-            _text(replay["source"]),
+            research_text(replay["source"]),
             _costs(data["cost_assumptions"]),
             sha256(raw).hexdigest(),
         )

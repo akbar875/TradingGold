@@ -116,8 +116,13 @@ arah teknikal, dan menampilkan sumber keputusan di panel. Tanpa pin model,
 mode default memakai `RULES_ONLY`. Lihat
 [kontrak, input EA, dan perintah bridge](docs/SIGNAL_SCHEMA.md).
 
+Jalankan `backtest --dataset data/backtest.json --output reports/backtest.json`
+untuk simulasi M15 offline, jurnal trade, dan metrik setelah biaya.
+`evaluate --include-oos` menghasilkan keputusan ML per bar yang dapat dicek
+oleh backtest melalui `--oos`. Lihat [panduan backtest](docs/BACKTEST_GUIDE.md).
+
 33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah
-`backtest` dan `export-signals` mengembalikan `NOT_IMPLEMENTED` dan exit 2.
+`export-signals` mengembalikan `NOT_IMPLEMENTED` dan exit 2.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/publish_issues.py --dry-run --provider auto
