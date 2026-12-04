@@ -8,7 +8,7 @@ from statistics import mean, pstdev
 from typing import Any
 
 from aurum.config import Settings
-from aurum.contracts import Action, HistorySeries
+from aurum.contracts import Action, FeatureRow, HistorySeries
 from aurum.labels import TrainingLabelBatch, build_training_labels
 from aurum.model_quality import (
     CLASSES,
@@ -18,7 +18,7 @@ from aurum.model_quality import (
     choose_action,
     quality_passes,
 )
-from aurum.model_registry import export_forest
+from aurum.model_registry import digest, export_forest
 from aurum.walk_forward import Split, walk_forward_splits
 
 MODEL_PARAMETERS = {
@@ -97,6 +97,8 @@ def _evaluate_split(
     examples: Mapping[int, Example],
     rules: Mapping[int, Action],
     estimator: Any,
+    replay_features: Sequence[FeatureRow] | None = None,
+    columns_order: Sequence[str] = (),
 ) -> SplitEvaluation:
     start = decisions[split.evaluation.start]
     training = [examples[index] for index in split.train if index in examples]
@@ -147,7 +149,46 @@ def _evaluate_split(
             "wait": _metrics(actual, [Action.WAIT] * len(actual)),
         },
     }
+    if replay_features is not None:
+        report["oos_replay"] = _oos_replay(
+            replay_features[split.evaluation.start : split.evaluation.stop],
+            columns_order,
+            estimator,
+            columns,
+        )
     return SplitEvaluation(report, legal, probabilities, actual)
+
+
+def _oos_replay(
+    features: Sequence[FeatureRow],
+    feature_columns: Sequence[str],
+    estimator: Any,
+    class_columns: Mapping[Action, int],
+) -> dict[str, Any]:
+    ready = [
+        tuple(feature.values[column] for column in feature_columns)
+        for feature in features
+        if feature.values is not None
+    ]
+    probabilities = iter(estimator.predict_proba(ready))
+    rows = []
+    for feature in features:
+        valid = feature.values is not None
+        action = Action.WAIT
+        if valid:
+            values = next(probabilities)
+            action = max(CLASSES, key=lambda candidate: values[class_columns[candidate]])
+        rows.append(
+            {
+                "decision_utc": feature.decision_utc,
+                "ml": action,
+                "ai_status": "VALID" if valid else "INVALID",
+            }
+        )
+    return {
+        "model_version": digest(export_forest(estimator)),
+        "decisions": rows,
+    }
 
 
 def _candidate(
@@ -205,6 +246,7 @@ def evaluate_history(
     holdout_bars: int,
     embargo_bars: int | None = None,
     build_candidate: bool = False,
+    include_oos: bool = False,
 ) -> dict[str, Any]:
     """Fit a fresh model per fold and once on development data for final OOS evaluation."""
     if settings.random_seed >= 2**32:
@@ -242,6 +284,8 @@ def evaluate_history(
             examples,
             rules,
             fitted if split.name == "holdout" else classifier(**parameters),
+            batch.features.rows if include_oos else None,
+            batch.features.columns,
         )
         for split in splits
     ]

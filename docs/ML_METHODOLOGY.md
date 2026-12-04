@@ -144,8 +144,11 @@ jumlah kuadrat galat probabilitas untuk ketiga kelas.
 Pembanding `rules_only` memakai replay, `ml_only` memakai argmax Random Forest,
 `rules_plus_ml` mempertahankan arah yang disepakati dan memilih `WAIT` pada
 ketidaksepakatan, dan `wait` selalu memilih `WAIT`. Biaya dicatat sebagai metadata
-riset. P/L setelah biaya dan swap masuk AU-023. Bukti saat ini memakai histori
-sintetis.
+riset. Bukti saat ini memakai histori sintetis. `evaluate --include-oos` juga
+mengekspor versi model per split dan keputusan ML dari fitur yang tersedia pada
+setiap penutupan M15. Ekspor keputusan tidak memakai validitas target masa depan
+sebagai masker. Lihat [kontrak replay AU-023](BACKTEST_GUIDE.md#manifest-json-10)
+untuk simulasi P/L setelah biaya dan swap.
 
 ## Registry dan inferensi AU-020
 

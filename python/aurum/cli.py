@@ -3,13 +3,17 @@
 import argparse
 import json
 import platform
+from contextlib import suppress
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from time import time
 from typing import Any
 
 from aurum import __version__
+from aurum.backtest import run_backtest
+from aurum.backtest_input import load_replay, verify_oos_replay
 from aurum.bridge import (
     BAR_SECONDS,
     BridgeContext,
@@ -29,7 +33,6 @@ from aurum.train import evaluate_history
 
 RESEARCH = ("train", "evaluate")
 PENDING = {
-    "backtest": "AU-023",
     "export-signals": "AU-024",
 }
 REGISTRY = Path("models")
@@ -204,6 +207,7 @@ def _research(args: argparse.Namespace, settings: Settings) -> int:
             holdout_bars=args.holdout_bars,
             embargo_bars=args.embargo_bars,
             build_candidate=args.command == "train" and args.register,
+            include_oos=getattr(args, "include_oos", False),
         )
         if args.command == "train" and args.register:
             return _register(report, status, dataset.sha256, settings, args.registry)
@@ -230,11 +234,70 @@ def _research(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _write_backtest_report(path: Path, payload: str) -> None:
+    temporary = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(payload + "\n")
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
+def _backtest(args: argparse.Namespace, settings: Settings) -> int:
+    status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
+    try:
+        replay, payload = load_replay(args.dataset, settings)
+        inputs = [args.dataset, args.config]
+        if args.oos is not None:
+            inputs.append(args.oos)
+        if args.output is not None and args.output.resolve() in {path.resolve() for path in inputs}:
+            raise ValueError("BACKTEST_OUTPUT_IS_INPUT")
+        oos_sha = verify_oos_replay(args.oos, replay) if args.oos is not None else None
+        report = run_backtest(replay, settings)
+        result = json.dumps(
+            {
+                **status,
+                "status": "BACKTESTED",
+                "dataset_sha256": sha256(payload).hexdigest(),
+                "oos_report_sha256": oos_sha,
+                "settings_sha256": digest(settings.to_dict()),
+                "report": report,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        if args.output is not None:
+            _write_backtest_report(args.output, result)
+    except (OSError, ValueError, ArithmeticError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "BACKTEST_OUTPUT_OR_NUMERIC_INVALID"
+        if not reason.startswith(("BACKTEST_", "RESEARCH_", "DATA_", "SYMBOL_")):
+            reason = "BACKTEST_INPUT_OR_NUMERIC_INVALID"
+        print(json.dumps({**status, "status": "NOT_READY", "reason_code": reason}))
+        return 1
+    print(result)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aurum MT5 — scaffolding SIGNAL ONLY")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "fetch-data", "show-config", "predict", "run", *RESEARCH, *PENDING):
+    for name in (
+        "doctor",
+        "fetch-data",
+        "show-config",
+        "predict",
+        "run",
+        "backtest",
+        *RESEARCH,
+        *PENDING,
+    ):
         sub = commands.add_parser(name)
         sub.add_argument("--config", type=Path, default=Path("config/default.yaml"))
         sub.add_argument("--symbol")
@@ -258,6 +321,12 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--validation-bars", type=int, default=256)
             sub.add_argument("--holdout-bars", type=int, default=256)
             sub.add_argument("--embargo-bars", type=int)
+        if name == "evaluate":
+            sub.add_argument("--include-oos", action="store_true")
+        if name == "backtest":
+            sub.add_argument("--dataset", type=Path, required=True)
+            sub.add_argument("--output", type=Path)
+            sub.add_argument("--oos", type=Path)
     args = parser.parse_args(argv)
     try:
         settings = load_config(args.config)
@@ -271,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command in RESEARCH:
         return _research(args, settings)
+    if args.command == "backtest":
+        return _backtest(args, settings)
     if args.command == "predict":
         return _predict(args, settings)
     if args.command == "run":
