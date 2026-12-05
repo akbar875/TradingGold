@@ -54,7 +54,8 @@ yang dipin, expiry model, dan TTL. EA memetakan waktu server ke UTC dengan
 sesudah penutupan candle. Offset dalam kelipatan 15 menit harus cocok dalam
 toleransi dua detik. EA mengulang pemeriksaan konteks setelah membaca file.
 Pemetaan hanya untuk M15 tertutup terakhir. Strategy Tester melewati bridge
-Common Files karena jamnya disimulasikan. Replay historis mengikuti AU-024.
+live karena jamnya disimulasikan. Mode replay Tester membaca CSV berpinned hash
+dari Common Files dengan kontrak terpisah. Lihat [replay AU-024](BACKTEST_GUIDE.md#replay-prediksi-oos-di-strategy-tester-au-024).
 CSV v2 `aurum_ai.py` tidak didukung.
 
 Timestamp wire adalah bilangan bulat detik UTC. Untuk M15 berlaku

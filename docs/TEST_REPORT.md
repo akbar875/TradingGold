@@ -520,6 +520,29 @@ terlambat, data gap, replay tidak lengkap, mismatch OOS, guard news dan AI, sert
 penolakan stop, volume, leverage, margin, dan budget risiko. Tes ekspor OOS
 mengubah candle masa depan dan memeriksa keputusan sebelumnya tetap identik.
 
+## AU-024 — ekspor dan replay prediksi OOS
+
+Implementasi dan review penerimaan ada di [PR #56](https://github.com/akbar875/TradingGold/pull/56).
+
+Suite offline Windows **PASS**, 347 tes, Ruff, mypy, doctor offline, dan ambang
+coverage safety. Tes mencakup ekspor deterministik, prediksi sebelum label
+masa depan tersedia, invariansi prediksi saat histori setelah keputusan berubah,
+dan penolakan probabilitas, aksi, timestamp, serta status baris invalid tanpa
+mengganti file output sebelumnya.
+
+Compile EA **PASS**, MetaEditor build 6368 menghasilkan **0 errors, 0 warnings**
+dan EX5 baru (run `b63464c76bc34eabae84a6d86400530c`). Fixture native
+`AurumReplayNative.mq5` pada chart sintetis AURUMTEST menghasilkan
+`AU024_NATIVE_PASS`. Fixture memakai CSV dari exporter Python dan meliputi
+BUY/SELL/WAIT, tie, offset UTC+1, TTL eksklusif, bar hilang atau invalid, gap
+antarbar, simbol salah, checksum salah, dan timestamp duplikat.
+
+Run end-to-end Strategy Tester dan perbandingan dua Journal **NOT RUN**.
+Terminal portable berhenti sebelum menjalankan EA dengan pesan
+`tester not started because the account is not specified`. Fixture parser native
+dijalankan tanpa login broker. Eksekusi demo dan penggunaan data broker
+**NOT RUN**. Lihat [prosedur replay](BACKTEST_GUIDE.md#replay-prediksi-oos-di-strategy-tester-au-024).
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

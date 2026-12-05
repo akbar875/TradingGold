@@ -172,6 +172,27 @@ bool AurumBridgeProbability(const string token,double &value)
    return MathIsValidNumber(value) && value>=0 && value<=1;
   }
 
+string AurumBridgeReadProbabilities(const string action,const string buy,const string sell,
+                                   const string wait,AurumBridgeSignal &signal)
+  {
+   double p_buy=0,p_sell=0,p_wait=0;
+   if(!AurumBridgeProbability(buy,p_buy) || !AurumBridgeProbability(sell,p_sell) ||
+      !AurumBridgeProbability(wait,p_wait) || MathAbs((p_buy+p_sell)+p_wait-1.0)>1e-6)
+      return "BRIDGE_PROBABILITIES";
+   string expected="WAIT";
+   if(p_buy>p_sell && p_buy>p_wait)
+      expected="BUY";
+   else if(p_sell>p_buy && p_sell>p_wait)
+      expected="SELL";
+   if(action!=expected)
+      return "BRIDGE_ACTION";
+   signal.action=action;
+   signal.p_buy=p_buy;
+   signal.p_sell=p_sell;
+   signal.p_wait=p_wait;
+   return "BRIDGE_VALID";
+  }
+
 string AurumBridgeParse(const string payload,const AurumBridgeContext &context,
                         AurumBridgeSignal &signal)
   {
@@ -210,23 +231,10 @@ string AurumBridgeParse(const string payload,const AurumBridgeContext &context,
       expiry>closed+context.ttl_seconds || expiry>closed+AURUM_BRIDGE_BAR_SECONDS ||
       expiry>context.model_expiry_utc)
       return "BRIDGE_STALE";
-   double buy=0,sell=0,wait=0;
-   if(!AurumBridgeProbability(fields[10],buy) || !AurumBridgeProbability(fields[11],sell) ||
-      !AurumBridgeProbability(fields[12],wait) || MathAbs((buy+sell)+wait-1.0)>1e-6)
-      return "BRIDGE_PROBABILITIES";
-   string action="WAIT";
-   if(buy>sell && buy>wait)
-      action="BUY";
-   else if(sell>buy && sell>wait)
-      action="SELL";
-   if(fields[9]!=action)
-      return "BRIDGE_ACTION";
-   signal.action=action;
-   signal.p_buy=buy;
-   signal.p_sell=sell;
-   signal.p_wait=wait;
-   signal.expiry_utc=expiry;
-   return "BRIDGE_VALID";
+   const string outcome=AurumBridgeReadProbabilities(fields[9],fields[10],fields[11],fields[12],signal);
+   if(outcome=="BRIDGE_VALID")
+      signal.expiry_utc=expiry;
+   return outcome;
   }
 
 string AurumBridgeRead(const AurumBridgeContext &context,AurumBridgeSignal &signal)

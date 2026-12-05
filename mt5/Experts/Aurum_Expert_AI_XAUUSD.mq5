@@ -5,6 +5,7 @@
 #include <Aurum/Status.mqh>
 #include <Aurum/SignalDecision.mqh>
 #include <Aurum/SignalBridge.mqh>
+#include <Aurum/TesterReplay.mqh>
 #include <Aurum/PositionSizing.mqh>
 #include <Aurum/AccountRiskState.mqh>
 #include <Aurum/PositionManagement.mqh>
@@ -18,6 +19,8 @@ input bool InpRequireAI = false;
 input string InpAIModelVersion = "";     // Registry model version (lowercase SHA-256)
 input long InpAIModelExpiryUtc = 0;      // Registry expiry, UTC epoch seconds
 input int InpAISignalTtlSeconds = 120;
+input string InpTesterReplaySha256 = "";
+input int InpTesterReplayServerOffsetMinutes = 0;
 input bool InpRequireNewsFilter = true;
 input int InpActiveSessionStartMinute = 0;
 input int InpActiveSessionEndMinute = 1440;
@@ -82,6 +85,8 @@ AurumPositionSettings PositionSettings;
 AurumAccountRisk AccountRisk;
 AurumMarketSettings MarketSettings;
 AurumTerminalCalendar TerminalCalendar;
+AurumTesterReplay TesterReplay;
+datetime LastReplayDecision;
 bool ProvisionReady;
 string SetupClaimPath;
 datetime LastSetupClaim;
@@ -109,6 +114,25 @@ int OnInit()
      {
       Print("EXECUTION_SETTINGS_INVALID: pilih signal-only atau demo-auto.");
       return INIT_PARAMETERS_INCORRECT;
+     }
+   if(InpTesterReplaySha256!="")
+     {
+      if(!MQLInfoInteger(MQL_TESTER) || MQLInfoInteger(MQL_OPTIMIZATION) ||
+         !InpSignalOnly || !InpRequireAI || InpProvisionDemoExecutionState ||
+         InpTesterReplayServerOffsetMinutes < -720 || InpTesterReplayServerOffsetMinutes > 840 ||
+         InpTesterReplayServerOffsetMinutes%15!=0)
+        {
+         Print("REPLAY_SETTINGS_INVALID");
+         return INIT_PARAMETERS_INCORRECT;
+        }
+      const string status=TesterReplay.Load(InpTesterReplaySha256,_Symbol,InpAISignalTtlSeconds);
+      if(status!="REPLAY_LOADED")
+        {
+         Print(status);
+         return INIT_FAILED;
+        }
+      LastReplayDecision=0;
+      Print("REPLAY_LOADED | ",InpTesterReplaySha256," | ",TesterReplay.Version());
      }
    MarketSettings.session_start=InpActiveSessionStartMinute;
    MarketSettings.session_end=InpActiveSessionEndMinute;
@@ -281,6 +305,13 @@ void ReadEntryAI(const string scope,const bool snapshot_ready,const AurumIndicat
    AurumBridgeReset(reading.prediction);
    reading.utc_offset=0;
    reading.status="ML_NOT_CONFIGURED";
+   if(MQLInfoInteger(MQL_TESTER) && InpTesterReplaySha256!="")
+     {
+      reading.utc_offset=InpTesterReplayServerOffsetMinutes*60;
+      reading.status=TesterReplay.Read(iTime(_Symbol,PERIOD_M15,1),iTime(_Symbol,PERIOD_M15,0),
+                                      TimeCurrent(),(int)reading.utc_offset,reading.prediction);
+      return;
+     }
    if(InpAIModelVersion=="")
       return;
    reading.status="ML_TESTER_UNAVAILABLE";
@@ -343,10 +374,32 @@ string SignalAIText(const AurumAIReading &reading)
   {
    if(reading.status!="BRIDGE_VALID")
       return (InpRequireAI ? "AI REQUIRED | " : "RULES_ONLY | ")+reading.status;
-   return StringFormat("RULES+ML | %s | p_buy %.6f | p_sell %.6f | p_wait %.6f\nModel %s | expires %s UTC",
+   return StringFormat("%s | %s | p_buy %.6f | p_sell %.6f | p_wait %.6f\nModel %s | expires %s UTC",
+                       InpTesterReplaySha256=="" ? "RULES+ML" : "OOS REPLAY",
                        reading.prediction.action,reading.prediction.p_buy,reading.prediction.p_sell,
-                       reading.prediction.p_wait,InpAIModelVersion,
+                       reading.prediction.p_wait,InpTesterReplaySha256=="" ? InpAIModelVersion : TesterReplay.Version(),
                        TimeToString((datetime)reading.prediction.expiry_utc,TIME_DATE|TIME_SECONDS));
+  }
+
+void RecordTesterReplay(const AurumAIReading &ai,const string action,const AurumSignalResult &signal,
+                        const string context_reason="")
+  {
+   if(InpTesterReplaySha256=="")
+      return;
+   const datetime decision=iTime(_Symbol,PERIOD_M15,0);
+   if(decision<=0 || decision==LastReplayDecision)
+      return;
+   LastReplayDecision=decision;
+   const bool valid=ai.status=="BRIDGE_VALID";
+   const string probabilities=valid ? StringFormat("%.17g|%.17g|%.17g",ai.prediction.p_buy,
+                                                   ai.prediction.p_sell,ai.prediction.p_wait) : "-|-|-";
+   string reasons=context_reason;
+   if(reasons=="")
+      for(int index=0;index<signal.reason_count;++index)
+         reasons+=(index==0 ? "" : ",")+signal.reasons[index];
+   PrintFormat("OOS_REPLAY|%I64d|%s|%s|%s|%s|%s|%s",(long)decision-ai.utc_offset,
+               TesterReplay.Version(),ai.status,valid ? ai.prediction.action : "WAIT",
+               probabilities,action,reasons=="" ? "-" : reasons);
   }
 
 string SignalReasons(const string action,const AurumSignalResult &result)
@@ -809,7 +862,8 @@ void ExpireChartSignal()
    else if(PanelScope!=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol) ||
            iTime(_Symbol,PERIOD_M15,0)!=PanelBar)
       reason="SIGNAL_CONTEXT_CHANGED";
-   else if(PanelAiExpiryUtc>0 && TimeGMT()>=PanelAiExpiryUtc)
+   else if(PanelAiExpiryUtc>0 &&
+           (InpTesterReplaySha256=="" ? TimeGMT() : TimeCurrent()-InpTesterReplayServerOffsetMinutes*60)>=PanelAiExpiryUtc)
       reason="BRIDGE_STALE";
    else if(TimeTradeServer()<=0 || TimeTradeServer()>=PanelExpiry)
       reason="PLAN_EXPIRED";
@@ -870,6 +924,7 @@ void OnTick()
       ApplyEntryAI(ai,signal);
       CheckDemoTick(scope,signal,false);
       AurumAddAccountRiskBlocks(account_risk,signal);
+      RecordTesterReplay(ai,"WAIT",signal);
       Comment(header,SignalReasons("WAIT",signal),"\n",SignalAIText(ai),regime_line,
               PositionStatus=="" ? "" : "\n"+PositionStatus);
       return;
@@ -887,6 +942,7 @@ void OnTick()
       (plan_status==PLAN_VALID && TimeTradeServer()>=plan.expires_at))
      {
       CheckDemoTick(scope,signal,false);
+      RecordTesterReplay(ai,"WAIT",signal,"PLAN_CONTEXT_CHANGED");
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       return;
      }
@@ -898,6 +954,7 @@ void OnTick()
    AurumAddAccountRiskBlocks(account_risk,signal);
 
    const string action=AurumDecisionAction(signal,plan_status==PLAN_VALID,sizing_status==SIZING_VALID);
+   RecordTesterReplay(ai,action,signal);
    if(InpEnableAutoTrade)
       CheckDemoTick(scope,signal,action!="WAIT");
    if(action!="WAIT")

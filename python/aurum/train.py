@@ -120,7 +120,7 @@ def _evaluate_split(
     actual = [row.target for row in scored]
     rules_only = [rules[row.decision_utc] for row in scored]
     probabilities = [tuple(float(row[columns[action]]) for action in CLASSES) for row in raw]
-    ml_only = [CLASSES[max(range(len(CLASSES)), key=row.__getitem__)] for row in probabilities]
+    ml_only = [choose_action(row) for row in probabilities]
     combined = [
         rule if rule == ml else Action.WAIT for rule, ml in zip(rules_only, ml_only, strict=True)
     ]
@@ -174,15 +174,16 @@ def _oos_replay(
     rows = []
     for feature in features:
         valid = feature.values is not None
-        action = Action.WAIT
-        if valid:
-            values = next(probabilities)
-            action = max(CLASSES, key=lambda candidate: values[class_columns[candidate]])
+        raw = next(probabilities) if valid else None
+        values = (
+            [float(raw[class_columns[action]]) for action in CLASSES] if raw is not None else []
+        )
         rows.append(
             {
                 "decision_utc": feature.decision_utc,
-                "ml": action,
+                "ml": choose_action(values) if valid else Action.WAIT,
                 "ai_status": "VALID" if valid else "INVALID",
+                "probabilities": values,
             }
         )
     return {

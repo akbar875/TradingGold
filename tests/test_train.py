@@ -99,7 +99,7 @@ def run_research(tmp_path, capsys, monkeypatch):
     return run
 
 
-def test_oos_replay_uses_features_even_without_future_labels(run_research):
+def test_oos_replay_uses_features_even_without_future_labels(run_research, tmp_path, capsys):
     dataset = manifest()
     code, result = run_research(dataset, "evaluate", "--include-oos")
     assert code == 0, result
@@ -123,6 +123,19 @@ def test_oos_replay_uses_features_even_without_future_labels(run_research):
     changed_replay = changed_report["holdout"]["oos_replay"]
     assert changed_replay["model_version"] == replay["model_version"]
     assert changed_replay["decisions"][:-1] == rows[:-1]
+
+    report_path = tmp_path / "oos.json"
+    output = tmp_path / "replay.csv"
+    command = ["export-signals", "--oos", str(report_path), "--output", str(output)]
+    report_path.write_text(json.dumps(result), encoding="utf-8")
+    assert main(command) == 0
+    metadata = json.loads(capsys.readouterr().out)
+    first = output.read_bytes()
+    assert metadata["sha256"] == sha256(first).hexdigest()
+    assert metadata["model_version"] == replay["model_version"]
+    assert metadata["rows"] == len(rows)
+    assert main(command) == 0
+    assert output.read_bytes() == first
 
 
 def test_training_report_and_holdout_are_reproducible_and_purged(run_research):

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from aurum.cli import PENDING, main
+from aurum.cli import main
 
 
 def test_offline_doctor_never_connects(monkeypatch, capsys):
@@ -14,14 +14,6 @@ def test_offline_doctor_never_connects(monkeypatch, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "OFFLINE"
     assert report["execution_available"] is False
-
-
-@pytest.mark.parametrize("command", PENDING)
-def test_unimplemented_commands_do_not_report_success(command, capsys):
-    assert main([command]) == 2
-    report = json.loads(capsys.readouterr().out)
-    assert report["status"] == "NOT_IMPLEMENTED"
-    assert report["action"] == "WAIT"
 
 
 def test_missing_config_is_error(tmp_path, capsys):

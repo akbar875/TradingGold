@@ -121,8 +121,10 @@ untuk simulasi M15 offline, jurnal trade, dan metrik setelah biaya.
 `evaluate --include-oos` menghasilkan keputusan ML per bar yang dapat dicek
 oleh backtest melalui `--oos`. Lihat [panduan backtest](docs/BACKTEST_GUIDE.md).
 
-33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md). Perintah
-`export-signals` mengembalikan `NOT_IMPLEMENTED` dan exit 2.
+`export-signals --oos reports/oos.json --output reports/replay.csv` mengekspor
+satu fold prediksi OOS untuk Strategy Tester lokal dalam mode signal-only. Lihat
+[kontrak dan setup replay](docs/BACKTEST_GUIDE.md#replay-prediksi-oos-di-strategy-tester-au-024).
+33 seed issue tersedia di [backlog](docs/ISSUES_BACKLOG.md).
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/publish_issues.py --dry-run --provider auto
