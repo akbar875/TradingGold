@@ -1,7 +1,7 @@
 """Deterministic, broker-free execution of versioned M15 replay decisions."""
 
 from bisect import bisect_right
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from math import ceil, floor, isclose
@@ -217,7 +217,7 @@ def _trade(position: Position, outcome: Exit, quote: QuoteBar, replay: Replay) -
     }
 
 
-def _quotes(replay: Replay) -> list[tuple[int, QuoteBar]]:
+def _quotes(replay: Replay, extra_spread_points: int = 0) -> list[tuple[int, QuoteBar]]:
     quotes = []
     point = replay.history.point
     for prior, bar in pairwise(replay.history.bars):
@@ -227,7 +227,9 @@ def _quotes(replay: Replay) -> list[tuple[int, QuoteBar]]:
         points = replay.costs.spread_points
         if points is None and cutoff == bar.time:
             points = int(prior.spread)
-        spread = spread_to_price(points, point) if points is not None else None
+        spread = (
+            spread_to_price(points + extra_spread_points, point) if points is not None else None
+        )
         if spread is None:
             raise ValueError("BACKTEST_SPREAD_UNAVAILABLE")
         slippage = replay.costs.slippage_points_per_side * point
@@ -238,7 +240,11 @@ def _quotes(replay: Replay) -> list[tuple[int, QuoteBar]]:
 
 
 def _simulate(
-    replay: Replay, quotes: Sequence[tuple[int, QuoteBar]], strategy: str, settings: Settings
+    replay: Replay,
+    quotes: Sequence[tuple[int, QuoteBar]],
+    strategy: str,
+    settings: Settings,
+    entry_times: Set[int] | None,
 ) -> dict[str, Any]:
     trades: list[dict[str, Any]] = []
     events = []
@@ -253,7 +259,10 @@ def _simulate(
         opened = quote.bid.time
         action = _choose(row, strategy)
         if position is None:
-            position, reason = _try_entry(row, action, quote, balance, replay, settings)
+            if action != Action.WAIT and entry_times is not None and cutoff not in entry_times:
+                reason = "BENCHMARK_ENTRY_FILTERED"
+            else:
+                position, reason = _try_entry(row, action, quote, balance, replay, settings)
         else:
             start = bisect_right(swap_times, cutoff - 1)
             stop = bisect_right(swap_times, opened)
@@ -314,8 +323,14 @@ def _simulate(
     }
 
 
-def run_backtest(replay: Replay, settings: Settings) -> dict[str, Any]:
-    quotes = _quotes(replay)
+def run_backtest(
+    replay: Replay,
+    settings: Settings,
+    *,
+    extra_spread_points: int = 0,
+    entry_times: Set[int] | None = None,
+) -> dict[str, Any]:
+    quotes = _quotes(replay, extra_spread_points)
     return {
         "report_schema_version": "1.0",
         "source": {
@@ -343,6 +358,7 @@ def run_backtest(replay: Replay, settings: Settings) -> dict[str, Any]:
         "broker": asdict(replay.broker),
         "costs": asdict(replay.costs),
         "strategies": {
-            strategy: _simulate(replay, quotes, strategy, settings) for strategy in STRATEGIES
+            strategy: _simulate(replay, quotes, strategy, settings, entry_times)
+            for strategy in STRATEGIES
         },
     }

@@ -14,6 +14,7 @@ from typing import Any
 from aurum import __version__
 from aurum.backtest import run_backtest
 from aurum.backtest_input import load_replay, verify_oos_replay
+from aurum.benchmark import run_benchmark
 from aurum.bridge import (
     BAR_SECONDS,
     BridgeContext,
@@ -282,6 +283,25 @@ def _backtest(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _benchmark(args: argparse.Namespace, settings: Settings) -> int:
+    status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
+    try:
+        report = run_benchmark(args.dataset, settings, args.output, args.config)
+        result = json.dumps(
+            {**status, "status": "BENCHMARKED", "report": report}, indent=2, allow_nan=False
+        )
+        if args.output is not None:
+            _write_backtest_report(args.output, result)
+    except (OSError, ValueError, ArithmeticError) as exc:
+        reason = str(exc)
+        if not reason.startswith(("BENCHMARK_", "BACKTEST_", "RESEARCH_", "DATA_", "RULES_")):
+            reason = "BENCHMARK_INPUT_OUTPUT_OR_NUMERIC_INVALID"
+        print(json.dumps({**status, "status": "NOT_READY", "reason_code": reason}))
+        return 1
+    print(result)
+    return 0
+
+
 def _export_signals(args: argparse.Namespace, settings: Settings) -> int:
     status = {"mode": "SIGNAL_ONLY", "execution_available": False, "action": "WAIT"}
     try:
@@ -320,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         "predict",
         "run",
         "backtest",
+        "benchmark",
         "export-signals",
         *RESEARCH,
     ):
@@ -348,9 +369,10 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--embargo-bars", type=int)
         if name == "evaluate":
             sub.add_argument("--include-oos", action="store_true")
-        if name == "backtest":
+        if name in ("backtest", "benchmark"):
             sub.add_argument("--dataset", type=Path, required=True)
             sub.add_argument("--output", type=Path)
+        if name == "backtest":
             sub.add_argument("--oos", type=Path)
         if name == "export-signals":
             sub.add_argument("--oos", type=Path, required=True)
@@ -362,6 +384,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.symbol is not None:
             settings = replace(settings, symbol=args.symbol)
     except (OSError, ValueError) as exc:
+        if args.command == "benchmark":
+            print(
+                json.dumps(
+                    {
+                        "mode": "SIGNAL_ONLY",
+                        "execution_available": False,
+                        "action": "WAIT",
+                        "status": "NOT_READY",
+                        "reason_code": "BENCHMARK_CONFIG_INVALID",
+                    }
+                )
+            )
+            return 1
         print(json.dumps({"status": "ERROR", "reason": str(exc)}, ensure_ascii=False))
         return 2
     if args.command == "show-config":
@@ -371,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
         return _research(args, settings)
     if args.command == "backtest":
         return _backtest(args, settings)
+    if args.command == "benchmark":
+        return _benchmark(args, settings)
     if args.command == "predict":
         return _predict(args, settings)
     if args.command == "run":
