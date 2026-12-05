@@ -543,6 +543,24 @@ Terminal portable berhenti sebelum menjalankan EA dengan pesan
 dijalankan tanpa login broker. Eksekusi demo dan penggunaan data broker
 **NOT RUN**. Lihat [prosedur replay](BACKTEST_GUIDE.md#replay-prediksi-oos-di-strategy-tester-au-024).
 
+## AU-025 — benchmark OOS offline
+
+[PR #57](https://github.com/akbar875/TradingGold/pull/57) menambahkan
+benchmark berbasis replay AU-023. Fixture sintetis memeriksa trade tiap strategi,
+biaya yang mengubah fill, variasi setup, tabel regime/sesi, rolling, dan
+distribusi bootstrap yang deterministik. Tes integrasi membangun receipt dengan
+`evaluate --include-oos` dan menjalankan benchmark pada seluruh fold serta
+final holdout. Tes negatif menolak perubahan input OHLC, rules dan prediksi ML,
+hash yang tidak cocok, konteks dari masa depan, variasi setup yang mengubah
+prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `scripts/test_offline.ps1` di Windows, Python 3.12.14 | **PASS**, 358 tes termasuk hash keenam baseline, Ruff lint/format, mypy strict, dan doctor offline |
+| Coverage modul safety | **PASS**, config 98%, CLI 92%, data quality 99%, MT5 client 99% |
+| Histori broker dan forward demo | **NOT RUN**, hasil AU-025 memakai fixture sintetis |
+| MetaEditor dan Strategy Tester | **NOT RUN**, AU-025 mengubah jalur riset Python |
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.

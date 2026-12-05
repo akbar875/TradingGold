@@ -28,7 +28,7 @@
 | AU-022 | [Integrasi AI gate, rules-only fallback dan panel chart MT5](issues/AU-022-integrasi-ai-gate-rules-only-fallback-dan-panel-chart-mt5.md) | P0 | mql5 | AU-010, AU-021 | DONE |
 | AU-023 | [Backtest Python cost-aware dan trade journal](issues/AU-023-backtest-python-cost-aware-dan-trade-journal.md) | P0 | backtest | AU-011, AU-019 | DONE (offline) |
 | AU-024 | [MQL5 tester-compatible OOS signal replay](issues/AU-024-mql5-tester-compatible-oos-signal-replay.md) | P1 | backtest | AU-021, AU-023 | DONE (offline dan fixture native) |
-| AU-025 | [Benchmark ablation, robustness dan Monte Carlo](issues/AU-025-benchmark-ablation-robustness-dan-monte-carlo.md) | P1 | backtest | AU-023 | OPEN |
+| AU-025 | [Benchmark ablation, robustness dan Monte Carlo](issues/AU-025-benchmark-ablation-robustness-dan-monte-carlo.md) | P1 | backtest | AU-023 | DONE (offline) |
 | AU-026 | [Dashboard Streamlit monitoring read-only](issues/AU-026-dashboard-streamlit-monitoring-read-only.md) | P1 | dashboard | AU-022, AU-023 | IN_PROGRESS |
 | AU-027 | [Audit logs, journal, telemetry dan alerts](issues/AU-027-audit-logs-journal-telemetry-dan-alerts.md) | P1 | infra | AU-022 | OPEN |
 | AU-028 | [Comprehensive risk regression dan safety tests](issues/AU-028-comprehensive-risk-regression-dan-safety-tests.md) | P0 | risk | AU-014, AU-015, AU-021 | OPEN |
