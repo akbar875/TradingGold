@@ -8,6 +8,7 @@ from pathlib import Path
 from time import time
 from typing import Any
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -158,9 +159,31 @@ def backtest(path: Path) -> None:
     curve["UTC"] = pd.to_datetime(curve["time_utc"], unit="s", utc=True)
     left, right = st.columns(2)
     left.subheader(f"Ekuitas dan saldo ({report['currency']})")
-    left.line_chart(curve, x="UTC", y=["equity", "balance"])
+    time_axis = alt.X("UTC:T", title="Waktu (UTC)", scale=alt.Scale(type="utc"))
+    equity = curve.melt(
+        id_vars="UTC", value_vars=["equity", "balance"], var_name="seri", value_name="nilai"
+    )
+    equity["seri"] = equity["seri"].map({"equity": "Ekuitas", "balance": "Saldo"})
+    left.altair_chart(
+        alt.Chart(equity)
+        .mark_line(point=True)
+        .encode(
+            x=time_axis,
+            y=alt.Y("nilai:Q", title=report["currency"], scale=alt.Scale(zero=False)),
+            color=alt.Color("seri:N", title=None),
+        ),
+        use_container_width=True,
+    )
     right.subheader("Drawdown (%)")
-    right.line_chart(curve, x="UTC", y="drawdown_percent")
+    right.altair_chart(
+        alt.Chart(curve)
+        .mark_line(point=True)
+        .encode(
+            x=time_axis,
+            y=alt.Y("drawdown_percent:Q", title="Drawdown (%)"),
+        ),
+        use_container_width=True,
+    )
     st.subheader("Trade simulasi")
     if strategy["trades"]:
         trades = pd.DataFrame(strategy["trades"])

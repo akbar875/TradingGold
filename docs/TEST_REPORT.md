@@ -571,11 +571,14 @@ publikasi snapshot EA opsional dan dashboard lokal untuk laporan AU-023.
 | Kontrak Python dan Streamlit AppTest | **PASS**, keadaan kosong, laporan CLI valid, dua grafik, masking, sumber tidak tersedia/rusak, TTL, gate news/AI, dan kontrol read-only |
 | Compile EA | **PASS**, run `47c4e17984324604ac56cc5e2a025579` menghasilkan log MetaEditor dengan 0 errors, 0 warnings dan EX5 baru |
 | Fixture native `AurumDashboardNative.mq5` | **PASS**, terminal portable offline menghasilkan `AU026_NATIVE_PASS`. File kedua menggantikan file pertama, login/server termasking, UTF-8 dan escaping utuh, file Common Files dibersihkan, dan snapshot native diterima validator Python |
-| QA visual browser dan terminal demo dengan data broker | **NOT RUN**, verifikasi runtime memakai AppTest dan terminal portable dengan fixture sintetis |
+| QA visual browser lokal | **PASS**, keadaan offline, tabel strategi, dua kurva dengan sumbu waktu UTC, serta jurnal trade dari laporan sintetis |
+| Terminal demo dengan data broker | **NOT RUN**, verifikasi terminal memakai fixture sintetis dan akun broker tidak digunakan |
 
-Suite offline pertama menjalankan 383 tes dengan 382 lulus. Satu subprocess
-PowerShell uji fixture tersendat saat memeriksa log compiler sintetis
-(`embedded-text`). Tes runner itu tidak memakai MetaEditor.
+Suite offline Windows **PASS**, 383 tes, Ruff, mypy, doctor offline, dan ambang
+coverage modul safety (config 98%, CLI 92%, data quality 99%, MT5 client 99%).
+Percobaan awal mengalami satu timeout subprocess PowerShell pada fixture log
+compiler sintetis (`embedded-text`). Kasus itu lulus saat suite diulang.
+Ke-25 tes monitoring juga lulus setelah skala UTC eksplisit ditambahkan ke kurva.
 
 ## Verifikasi manual yang masih dibutuhkan
 
@@ -585,4 +588,4 @@ PowerShell uji fixture tersendat saat memeriksa log compiler sintetis
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
 - Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.
-- Periksa dashboard di browser dan jalankan monitoring dengan terminal demo.
+- Jalankan monitoring dashboard dengan terminal demo.

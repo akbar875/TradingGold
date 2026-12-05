@@ -221,6 +221,9 @@ def test_dashboard_runtime_offline_then_valid_then_stale(tmp_path, report_path, 
     assert len(app.dataframe) == 2
     charts = app.get("vega_lite_chart") or app.get("arrow_vega_lite_chart")
     assert len(charts) == 2
+    for chart in charts:
+        spec = json.loads(chart.proto.spec)
+        assert spec["encoding"]["x"]["scale"]["type"] == "utc"
     assert "***42" in " ".join(item.value for item in app.caption)
     assert "synthetic" not in " ".join(item.value for item in app.caption)
 

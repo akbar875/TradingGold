@@ -21,7 +21,7 @@ dev = [
 ]
 mt5 = ["MetaTrader5>=5,<6; sys_platform == 'win32'"]
 ml = ["numpy>=1.26,<3", "pandas>=2.2,<3", "scikit-learn>=1.5,<2", "joblib>=1.4,<2"]
-dashboard = ["streamlit>=1.40,<2", "pandas>=2.2,<4"]
+dashboard = ["streamlit>=1.40,<2", "pandas>=2.2,<4", "altair>=5,<7"]
 
 [project.scripts]
 aurum = "aurum.cli:main"

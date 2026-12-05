@@ -31,8 +31,8 @@ Jurnal operasional terstruktur merupakan scope AU-027. Lihat
 
 - [x] Kondisi kosong/offline tampil tanpa harga live buatan dan tanpa kontrol order.
 - [x] Input invalid menampilkan status fail-closed tanpa rencana atau metrik palsu.
-- [x] AppTest, compile MetaEditor, dan fixture native memverifikasi kontrak.
-      QA broker demo dan visual browser dicatat sebagai NOT RUN.
+- [x] Suite offline, AppTest, compile MetaEditor, fixture native, dan QA visual
+      browser memverifikasi kontrak. QA broker demo dicatat sebagai NOT RUN.
 - [x] Dokumentasi menyebut perilaku aktual dan keterbatasan.
 
 ## Skenario tes
