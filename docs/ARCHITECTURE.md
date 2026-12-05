@@ -39,7 +39,10 @@ EA menggabungkan kandidat teknikal dengan hasil bridge AU-021 melalui
 `SignalDecision.mqh`. Keputusan chart memerlukan rencana dan sizing valid.
 Jalur demo membaca ulang prediksi setelah reservasi dan membatalkan entry
 jika gate berubah. Timer menangani expiry panel tanpa mengirim order.
-Dashboard menampilkan empty states.
+EA dapat mempublikasikan snapshot keputusan final ke file terminal yang
+terpisah dari bridge AI. Dashboard memvalidasi usia, identitas simbol, gate,
+serta rencana sebelum menampilkan keputusan. Jalur riset dashboard membaca
+laporan AU-023 dan memvalidasi seri ekuitas, jurnal, serta konsistensi metrik.
 Modul fitur Python menerima histori M15/H1/H4 berprovenance dan membentuk
 baris fitur historis berversi pada setiap penutupan M15.
 Labeler offline memakai snapshot histori yang sama dan mengembalikan target
@@ -66,7 +69,7 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | tester_replay.py, TesterReplay.mqh | Ekspor fold OOS dan pembacaan prediksi closed-bar di Strategy Tester signal-only | AU-024 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
 | mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016 |
-| dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
+| DashboardSnapshot.mqh, monitoring.py, dashboard/app.py | Snapshot EA termasking, validasi fail-closed, perbandingan backtest dan jurnal simulasi read-only | AU-026 |
 
 Modul yang belum dikerjakan dicatat di tabel; tidak dibuat sebagai file kosong
 yang terlihat seolah implementasi tersedia. Antarmuka CLI yang belum tersedia

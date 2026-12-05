@@ -1,6 +1,7 @@
 InpSignalOnly=true
 InpEnableAutoTrade=false
 InpDemoOnly=true
+InpDashboardSnapshot=false
 InpRequireLeverage2000=true
 InpRequireAI=false
 InpAIModelVersion=

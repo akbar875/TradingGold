@@ -561,6 +561,22 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 | Histori broker dan forward demo | **NOT RUN**, hasil AU-025 memakai fixture sintetis |
 | MetaEditor dan Strategy Tester | **NOT RUN**, AU-025 mengubah jalur riset Python |
 
+## AU-026 — dashboard monitoring read-only
+
+[GitHub #26](https://github.com/akbar875/TradingGold/issues/26) menambahkan
+publikasi snapshot EA opsional dan dashboard lokal untuk laporan AU-023.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Kontrak Python dan Streamlit AppTest | **PASS**, keadaan kosong, laporan CLI valid, dua grafik, masking, sumber tidak tersedia/rusak, TTL, gate news/AI, dan kontrol read-only |
+| Compile EA | **PASS**, run `47c4e17984324604ac56cc5e2a025579` menghasilkan log MetaEditor dengan 0 errors, 0 warnings dan EX5 baru |
+| Fixture native `AurumDashboardNative.mq5` | **PASS**, terminal portable offline menghasilkan `AU026_NATIVE_PASS`. File kedua menggantikan file pertama, login/server termasking, UTF-8 dan escaping utuh, file Common Files dibersihkan, dan snapshot native diterima validator Python |
+| QA visual browser dan terminal demo dengan data broker | **NOT RUN**, verifikasi runtime memakai AppTest dan terminal portable dengan fixture sintetis |
+
+Suite offline pertama menjalankan 383 tes dengan 382 lulus. Satu subprocess
+PowerShell uji fixture tersendat saat memeriksa log compiler sintetis
+(`embedded-text`). Tes runner itu tidak memakai MetaEditor.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
@@ -569,4 +585,4 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
 - Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.
-- Jalankan dashboard setelah memasang extras dan periksa empty/error states.
+- Periksa dashboard di browser dan jalankan monitoring dengan terminal demo.

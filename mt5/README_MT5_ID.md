@@ -11,6 +11,7 @@ memblokir entry saat news diwajibkan. Lihat
 [kontrak eksekusi demo](../docs/RISK_MANAGEMENT.md#eksekusi-demo-au-014),
 [guard pasar dan replay kalender](../docs/RISK_MANAGEMENT.md#guard-pasar-au-016),
 [input AI dan fallback](../docs/SIGNAL_SCHEMA.md#input-ea-dan-fallback),
+[snapshot dashboard read-only](../docs/DASHBOARD_GUIDE.md#snapshot-ea),
 [instalasi](../docs/INSTALL_WINDOWS_MT5.md), dan
 [aturan strategi](../docs/STRATEGY_RULES.md). Verifikasi MetaEditor dan broker
 demo diperlukan sebelum uji forward.

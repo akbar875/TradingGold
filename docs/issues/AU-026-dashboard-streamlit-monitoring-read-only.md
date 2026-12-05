@@ -1,11 +1,11 @@
 # [AU-026] Dashboard Streamlit monitoring read-only
 
-- Status: IN_PROGRESS
+- Status: IN_PROGRESS (implementasi dan verifikasi lokal)
 - Priority: P1
 - Epic / label: area:dashboard, priority:P1, type:feature
 - Dependencies: AU-022, AU-023
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #26](https://github.com/akbar875/TradingGold/issues/26)
+- PR/commit: lihat branch `codex/au-026-read-only-dashboard` dan [laporan pengujian](../TEST_REPORT.md#au-026--dashboard-monitoring-read-only).
 
 ## Latar belakang
 
@@ -13,29 +13,34 @@ Pengguna dapat membaca sinyal/risk/status dengan jelas.
 
 ## Scope dan deliverable
 
-Signal card, reasons, safety status, test metrics, trade log, equity/DD charts.
-
-File/modul terkait: dashboard/app.py, python/aurum/journal.py, tests/. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+Kartu keputusan final EA, reason codes, gate keselamatan, konfigurasi Python,
+metrik backtest, jurnal trade simulasi, kurva ekuitas dan drawdown. Snapshot
+opsional EA memakai file Common Files dengan identitas akun termasking.
+Jurnal operasional terstruktur merupakan scope AU-027. Lihat
+[panduan dashboard](../DASHBOARD_GUIDE.md).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
+- [x] Verifikasi dependensi issue dan kontrak input/output.
+- [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
+- [x] Tambahkan kasus positif, negatif, dan regresi yang relevan.
+- [x] Perbarui dokumentasi, konfigurasi, serta bukti pengujian.
 - [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
 
 ## Acceptance criteria
 
-- [ ] Offline empty states, no order submission, no fake live price.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Kondisi kosong/offline tampil tanpa harga live buatan dan tanpa kontrol order.
+- [x] Input invalid menampilkan status fail-closed tanpa rencana atau metrik palsu.
+- [x] AppTest, compile MetaEditor, dan fixture native memverifikasi kontrak.
+      QA broker demo dan visual browser dicatat sebagai NOT RUN.
+- [x] Dokumentasi menyebut perilaku aktual dan keterbatasan.
 
 ## Skenario tes
 
-Empty/offline/error states, masking, tidak ada order/modify/close controls.
+AppTest memeriksa kondisi file hilang, laporan CLI valid, input korup, sinyal
+stale, dan kontrol read-only. Fixture offline memeriksa schema, masking, gate
+news/AI, expiry, simbol, serta rekonsiliasi laporan. Fixture native menulis,
+mengganti, dan menghapus snapshot sintetis di MT5 tanpa akun trading.
 
 Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
 Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.

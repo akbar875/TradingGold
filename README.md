@@ -30,14 +30,14 @@ Pasang Python 3.11+ 64-bit, lalu dari root repo:
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml,dashboard]"
 .\.venv\Scripts\python.exe -m aurum.cli doctor --offline
 .\.venv\Scripts\python.exe -m aurum.cli show-config
 .\scripts\test_offline.ps1
 ```
 
 `scripts/test_offline.ps1` menjalankan pemeriksaan yang sama dengan CI.
-Di Linux gunakan `python scripts/test_offline.py` setelah memasang extra dev.
+Di Linux gunakan `python scripts/test_offline.py` setelah memasang extras di atas.
 Laporan pytest dan coverage tersedia di `reports/`.
 
 `doctor --offline` memeriksa konfigurasi tanpa menghubungi broker, dengan status
@@ -63,15 +63,17 @@ history yang melewati jeda pasar, masukkan jadwal penutupan UTC broker melalui
 Jangan commit keluaran yang berisi data broker atau informasi akun. Lihat
 [kontrak kualitas data](docs/INSTALL_WINDOWS_MT5.md#kualitas-candle-dan-snapshot-utc).
 
-## Dashboard awal
+## Dashboard monitoring
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e ".[dashboard]"
-.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
+.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py --server.address 127.0.0.1
 ```
 
-Dashboard read-only menunjukkan empty states dan konfigurasi Python. Status
-koneksi tetap belum diperiksa; tidak ada harga atau performa buatan.
+Dashboard read-only menampilkan keputusan final, alasan, dan status gate dari
+snapshot EA opsional. Tab riset membaca laporan backtest lokal, menampilkan
+jurnal trade simulasi, perbandingan empat strategi, dan kurva ekuitas serta
+drawdown. Lihat [setup dashboard dan kontrak input](docs/DASHBOARD_GUIDE.md).
 
 ## Struktur
 
