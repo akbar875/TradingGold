@@ -179,3 +179,89 @@ waktu yang sama. Strategy Tester menjalankan gate EA terhadap tick dan spesifika
 simbol lokal dalam signal-only. Simulasi Python memakai OHLC, biaya eksplisit, dan
 SL-first saat urutan intrabar tidak diketahui. Jurnal trade, fill dan P/L dari
 simulasi Python berada di luar perbandingan replay ini. [Waktu Strategy Tester](https://www.mql5.com/en/book/automation/tester/tester_time)
+
+## Benchmark OOS, stress biaya, dan Monte Carlo (AU-025)
+
+```powershell
+python -m aurum.cli evaluate --dataset data/research.json --include-oos > reports/oos.json
+python -m aurum.cli benchmark --dataset data/benchmark.json --output reports/benchmark.json
+```
+
+Pakai konfigurasi efektif dan simbol yang sama pada kedua perintah. Bekukan
+varian setup, skenario biaya, definisi sesi, dan pengaturan statistik sebelum
+melihat final holdout. Simpan input dan keluaran privat di direktori runtime
+yang diabaikan Git.
+
+### Manifest benchmark 1.0
+
+| Field | Isi |
+| --- | --- |
+| `kind`, `schema_version` | `aurum-benchmark`, `1.0` |
+| `research_dataset`, `oos_receipt` | Referensi ke manifest riset asli dan JSON utuh dari `evaluate --include-oos`. Tiap referensi berbentuk `{"path":"research.json","sha256":"<64 hex lowercase>"}`. Path relatif dihitung dari direktori manifest. |
+| `context_source` | Provenance dan versi pembuat label kausal, termasuk aturan regime serta kalender dan kebijakan UTC/DST untuk sesi. |
+| `session_definitions` | Pemetaan nama sesi ke deskripsinya. Jelaskan batas waktu dan cara menetapkan satu label saat sesi overlap. |
+| `scenarios` | 1–32 skenario dengan field pada contoh. Runner menambahkan `baseline` otomatis. Sedikitnya satu skenario harus menaikkan spread. |
+| `rolling` | `bars` dan `step`, masing-masing 1–10.000 observasi M15. |
+| `bootstrap` | `iterations` 100–10.000, `block_trades` 2–1.000, `seed` 0–4.294.967.295. Hasil kali jumlah keputusan dan iterasi dibatasi 20 juta per fold. |
+| `windows` | Objek dengan `walk_forward` berupa daftar kronologis semua fold dan `holdout` berupa objek window final. |
+
+Setiap window memuat `replay` berupa referensi manifest backtest AU-023,
+`setup_variants` berupa pemetaan nama varian ke referensi manifest replay, dan
+`context` berupa satu baris untuk tiap keputusan yang dapat dievaluasi.
+Gunakan `{}` untuk `setup_variants` bila tidak ada varian setup.
+
+```json
+{"name":"spread_plus_10","extra_spread_points":10,"extra_slippage_points":0,"setup_variant":null,"regime":null,"session":null}
+```
+
+```json
+{"decision_utc":900900,"as_of_utc":900900,"regime":"TREND_UP","session":"LONDON"}
+```
+
+- Replay setiap fold mengikuti `evaluation_start_utc` dan
+  `evaluation_end_utc` dari receipt. Keputusan tepat pada akhir hanya ada di
+  receipt. Replay berhenti saat candle tutup di batas itu. Posisi tersisa
+  ditutup pada akhir window. Window berikutnya mulai dari ekuitas awal
+  manifestnya.
+- Gunakan candle M15 dan keputusan rules dari manifest riset untuk replay
+  dasar, termasuk WAIT. Runner mencocokkan isi candle dan keputusan rules
+  terhadap dataset riset asli. Receipt memverifikasi hash dataset riset,
+  konfigurasi, batas training, model dan keputusan ML terhadap replay. Hitung
+  hash dengan `(Get-FileHash -Algorithm SHA256 path).Hash.ToLowerInvariant()`.
+- Urutkan `context` menurut `decision_utc`. `as_of_utc` menandai waktu data
+  konteks tersedia, paling lambat saat keputusan. Regime yang diterima meliputi
+  `TREND_UP`, `TREND_DOWN`, `RANGE`, `HIGH_VOLATILITY_UNSAFE`, dan
+  `REGIME_UNCLASSIFIED`. Label sesi harus dideklarasikan. Kausalitas generator
+  label, plan, dan status news perlu diperiksa pada sumbernya.
+- Biaya tambahan dinyatakan dalam broker points. Spread ditambahkan ke asumsi
+  tetap atau spread dari candle sebelumnya. Slippage ditambahkan pada tiap sisi.
+  Filter `regime` dan `session` berlaku untuk entry. Exit tetap mengikuti
+  simulator. Variasi setup memakai replay yang dibangun dari bar tertutup dengan
+  `strategy_version` berbeda. Field keputusan yang dapat berubah hanya rules
+  dan plan. Data pasar, biaya awal, waktu, prediksi ML, dan guard tetap sama.
+
+### Membaca benchmark
+
+Laporan menyajikan semua lengan dan skenario per fold, dengan final holdout
+tersendiri. Selisih `combined_minus_rules_only` memakai hasil setelah biaya.
+Selisih drawdown positif berarti drawdown gabungan lebih besar. Cakupan AI,
+ketersediaan plan ML, exposure, dan alasan penolakan membantu membaca perubahan
+frekuensi. Jika AI diwajibkan, guard itu berlaku juga pada `rules_only`.
+
+Tabel regime dan sesi mengatribusikan trade berdasarkan keputusan entry dan
+menyertakan jumlah bar. Grup tanpa trade berstatus `NO_TRADES`. Rolling
+mengukur perubahan ekuitas mark-to-market dan drawdown dalam setiap window
+penuh. Data kurang berstatus `INSUFFICIENT_BARS`. Bandingkan seluruh periode
+dan skenario, termasuk kondisi rugi.
+
+Monte Carlo memakai tiga lengan aktif pada skenario baseline. Runner mengambil
+blok berurutan net P/L trade tertutup dengan pengembalian sampai panjang jalur
+sama dengan jumlah trade asli. Laporan memuat persentil empiris 5/50/95 untuk
+net P/L dan drawdown berbasis trade tertutup, serta fraksi jalur negatif.
+Kurang dari dua blok berstatus `INSUFFICIENT_TRADES`. Estimasi memakai ukuran
+trade historis, mengabaikan drawdown intratrade, dan tidak meramal risiko atau
+profitabilitas masa depan.
+
+Input invalid menghasilkan `NOT_READY`, exit 1, dan tanpa laporan baru.
+Keluaran sukses berstatus `BENCHMARKED`. CLI melaporkan `action: WAIT` dan
+`execution_available: false` pada kedua jalur. Simulasi berjalan offline.

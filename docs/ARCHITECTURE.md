@@ -62,6 +62,7 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | bridge.py, SignalBridge.mqh | Publikasi CSV atomik dan validasi integritas, TTL, model, akun, server, simbol, dan candle | AU-021 |
 | SignalDecision.mqh, EA | Pemetaan M15 ke UTC, persetujuan AI, fallback rules-only, keputusan chart dan revalidasi demo | AU-022 |
 | costs.py, backtest_input.py, backtest.py | Validasi replay M15 offline, biaya, fill konservatif, jurnal, dan equity curve | AU-023 |
+| benchmark.py | Ablation walk-forward dan holdout, stress biaya/setup, tabel regime/sesi, rolling dan bootstrap trade | AU-025, jalur riset offline |
 | tester_replay.py, TesterReplay.mqh | Ekspor fold OOS dan pembacaan prediksi closed-bar di Strategy Tester signal-only | AU-024 |
 | journal.py | Structured audit events dan redaksi data akun | Direncanakan AU-027 |
 | mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016 |

@@ -121,6 +121,11 @@ untuk simulasi M15 offline, jurnal trade, dan metrik setelah biaya.
 `evaluate --include-oos` menghasilkan keputusan ML per bar yang dapat dicek
 oleh backtest melalui `--oos`. Lihat [panduan backtest](docs/BACKTEST_GUIDE.md).
 
+`benchmark --dataset data/benchmark.json --output reports/benchmark.json`
+membandingkan strategi pada fold OOS dan final holdout, dengan stress biaya,
+hasil per regime/sesi, rolling performance, dan bootstrap trade.
+Lihat [kontrak benchmark AU-025](docs/BACKTEST_GUIDE.md#benchmark-oos-stress-biaya-dan-monte-carlo-au-025).
+
 `export-signals --oos reports/oos.json --output reports/replay.csv` mengekspor
 satu fold prediksi OOS untuk Strategy Tester lokal dalam mode signal-only. Lihat
 [kontrak dan setup replay](docs/BACKTEST_GUIDE.md#replay-prediksi-oos-di-strategy-tester-au-024).
