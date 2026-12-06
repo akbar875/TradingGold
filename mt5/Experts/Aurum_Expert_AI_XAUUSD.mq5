@@ -652,8 +652,6 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    // A crash here leaves a durable reservation. Unknown outcomes always block further sends.
    string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
    datetime market_time=0;
-   if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
-      final_block="EXECUTION_BUDGET_CHANGED";
    if(final_block=="")
      {
       market_time=ReadEntryMarketSafety(scope,true,snapshot,quote,market);
@@ -667,6 +665,17 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
       AurumAIReading latest_ai;
       ReadEntryAI(scope,true,snapshot,quote,latest_ai);
       final_block=AurumRecheckAI(InpRequireAI,ai.status,latest_ai.status,latest_ai.prediction.action,signal);
+      if(final_block=="")
+        {
+         // Equity and account limits can change without a new quote on this chart.
+         AccountRisk.InvalidateHistory();
+         AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,risk);
+         AurumAddAccountRiskBlocks(risk,signal);
+         if(signal.reason_count!=0)
+            final_block=signal.reasons[0];
+        }
+      if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
+         final_block="EXECUTION_BUDGET_CHANGED";
       if(final_block=="" && (!ExecutionContextMatches(account,scope,snapshot,quote,plan) ||
                             TimeTradeServer()!=market_time))
          final_block="EXECUTION_CONTEXT_CHANGED";

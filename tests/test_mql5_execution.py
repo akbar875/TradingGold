@@ -1,5 +1,6 @@
 """Exercise the production execution adapters with simulated terminal state."""
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,7 +10,33 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_demo_execution_terminal_contract(tmp_path):
+def project_entry_flow(tmp_path: Path) -> None:
+    sources = {
+        "mt5/Include/Aurum/AccountRiskState.mqh": ("AurumAddAccountRiskBlocks",),
+        "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5": (
+            "ApplyEntryAI",
+            "ReadTradePlan",
+            "ReadPositionSize",
+            "ExecutionContextMatches",
+            "TryDemoEntry",
+            "ProcessDemoJournal",
+            "RunDemoExecution",
+            "CheckDemoTick",
+        ),
+    }
+    functions = []
+    for path, names in sources.items():
+        source = (ROOT / path).read_text(encoding="utf-8")
+        for name in names:
+            matches = re.findall(rf"^\w+ {name}\(.*?^  \}}", source, re.M | re.S)
+            assert len(matches) == 1, f"Could not project {name} from {path}"
+            functions.extend(matches)
+    # The selected MQL5 functions are valid C++ with the fixture's terminal adapters.
+    (tmp_path / "entry_flow.hpp").write_text("\n\n".join(functions) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("fixture", ["mql5_demo_execution", "mql5_entry_flow"])
+def test_demo_execution_terminal_contract(tmp_path, fixture):
     compiler = shutil.which("g++") or shutil.which("clang++")
     if compiler is None:
         pytest.skip("C++ compiler unavailable for the stubbed MQL5 execution test")
@@ -18,7 +45,9 @@ def test_demo_execution_terminal_contract(tmp_path):
     trade = tmp_path / "Trade"
     trade.mkdir()
     (trade / "Trade.mqh").touch()
-    executable = tmp_path / "mql5_demo_execution.exe"
+    if fixture == "mql5_entry_flow":
+        project_entry_flow(tmp_path)
+    executable = tmp_path / f"{fixture}.exe"
     build = subprocess.run(
         [
             compiler,
@@ -30,7 +59,7 @@ def test_demo_execution_terminal_contract(tmp_path):
             str(tmp_path),
             "-I",
             str(ROOT / "mt5/Include"),
-            str(ROOT / "tests/fixtures/mql5_demo_execution.cpp"),
+            str(ROOT / "tests/fixtures" / f"{fixture}.cpp"),
             "-o",
             str(executable),
         ],

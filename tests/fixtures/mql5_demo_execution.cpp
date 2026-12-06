@@ -70,7 +70,7 @@ struct MqlTradeResult {
     ulong order = 0, deal = 0;
     double volume = 0, price = 0;
 };
-struct MqlTradeCheckResult { uint retcode = 0; };
+struct MqlTradeCheckResult { uint retcode = 0; double margin_free = 0; };
 
 struct BrokerRow {
     ulong ticket;
@@ -94,6 +94,8 @@ struct DemoFixture {
     bool tester = false;
     long login = 100;
     long account_mode = ACCOUNT_TRADE_MODE_DEMO;
+    long leverage = 2000;
+    double equity = 1000, free_margin = 1000;
     long margin_mode = ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
     long execution = SYMBOL_TRADE_EXECUTION_MARKET;
     long filling = SYMBOL_FILLING_FOK | SYMBOL_FILLING_IOC;
@@ -109,6 +111,8 @@ struct DemoFixture {
     double tick_size = 0.01, min_volume = 0.01, max_volume = 5, volume_step = 0.01;
     bool check_ok = true;
     bool change_on_check = false;
+    uint check_retcode = 0;
+    int checks = 0;
 } demo;
 
 class CTrade {
@@ -141,14 +145,14 @@ long AccountInfoInteger(int property) {
         case ACCOUNT_TRADE_MODE: return demo.account_mode;
         case ACCOUNT_TRADE_ALLOWED:
         case ACCOUNT_TRADE_EXPERT: return demo.allowed;
-        case ACCOUNT_LEVERAGE: return 2000;
+        case ACCOUNT_LEVERAGE: return demo.leverage;
     }
     assert(false);
     return 0;
 }
 double AccountInfoDouble(int property) {
     assert(property == ACCOUNT_EQUITY || property == ACCOUNT_MARGIN_FREE);
-    return 1000;
+    return property == ACCOUNT_EQUITY ? demo.equity : demo.free_margin;
 }
 string AccountInfoString(int property) {
     assert(property == ACCOUNT_SERVER);
@@ -185,8 +189,10 @@ string DoubleToString(double value, int digits) {
     return output;
 }
 bool OrderCheck(const MqlTradeRequest &, MqlTradeCheckResult &result) {
+    ++demo.checks;
     if (demo.change_on_check) ++demo.quote.time_msc;
-    result.retcode = demo.check_ok ? 0 : TRADE_RETCODE_FROZEN;
+    result.retcode = demo.check_ok ? demo.check_retcode : static_cast<uint>(TRADE_RETCODE_FROZEN);
+    result.margin_free = demo.free_margin;
     return demo.check_ok;
 }
 bool OrderSend(const MqlTradeRequest &request, MqlTradeResult &result) {
@@ -689,6 +695,7 @@ void PartialRejectionConsumesOneAttempt() {
     assert(fixture.run().empty() && fixture.safe && demo.submissions == 1);
 }
 
+#ifndef AURUM_ENTRY_FLOW_FIXTURE
 int main() {
     RequestAndDemoPermissions();
     JournalRestartAndLateFill();
@@ -699,3 +706,4 @@ int main() {
     InvalidManagementCannotSend();
     PartialRejectionConsumesOneAttempt();
 }
+#endif
