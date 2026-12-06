@@ -4,8 +4,8 @@
 - Priority: P1
 - Epic / label: area:infra, priority:P1, type:feature
 - Dependencies: AU-022
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #27](https://github.com/akbar875/TradingGold/issues/27)
+- Bukti: [kontrak jurnal](../AUDIT_JOURNAL.md) dan [laporan tes](../TEST_REPORT.md#au-027--jurnal-audit-lokal).
 
 ## Latar belakang
 

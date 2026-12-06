@@ -561,6 +561,20 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 | Histori broker dan forward demo | **NOT RUN**, hasil AU-025 memakai fixture sintetis |
 | MetaEditor dan Strategy Tester | **NOT RUN**, AU-025 mengubah jalur riset Python |
 
+## AU-027 — jurnal audit lokal
+
+MetaEditor **PASS** dengan 0 errors, 0 warnings dan EX5 baru
+(`COMPILE_VERIFIED`, run `03da0c69dfa641758134f6d0f28f5486`).
+`AurumAuditNative.mq5` lulus di terminal portable dengan chart sintetis
+AURUMTEST, login 0, jaringan dibatasi ke proxy lokal yang tertutup, dan algo
+trading nonaktif. Fixture memeriksa rotasi berdasarkan batas ukuran, pemulihan
+setelah ekor parsial, masking dan cooldown per reason code. Python membaca
+empat event native (WAIT stale, reject, fill dan konfirmasi stop), melaporkan
+satu ekor parsial, dan mencocokkan `prediction_ref` lintas bahasa.
+
+Strategy Tester dan transaksi broker demo **NOT RUN**. Bukti native berasal
+dari fixture audit sintetis.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
