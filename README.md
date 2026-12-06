@@ -93,6 +93,9 @@ panduan **v2 historis**; file yang disebut di sana belum tentu tersedia.
 `xauusd-trading-demo.html` adalah simulasi paper trading terpisah, bukan dashboard
 live. Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
 
+Audit EA dan bridge Python bisa diekspor secara lokal ke CSV atau JSONL.
+Lihat [panduan jurnal audit](docs/AUDIT_JOURNAL.md) untuk filter dan korelasi ID.
+
 ## Pekerjaan berikutnya
 
 Builder fitur historis Python memakai candle M15/H1/H4 tertutup dan

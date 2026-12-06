@@ -3,6 +3,7 @@
 import argparse
 import json
 import platform
+import sys
 from contextlib import suppress
 from dataclasses import replace
 from hashlib import sha256
@@ -25,6 +26,7 @@ from aurum.bridge import (
 )
 from aurum.config import Settings, load_config
 from aurum.data_quality import TIMEFRAME_SECONDS
+from aurum.journal import record_bridge
 from aurum.model_quality import CLASSES
 from aurum.model_registry import digest, feature_hash, publish_model, training_config_hash
 from aurum.mt5_client import bridge_session, diagnose, fetch_history
@@ -138,15 +140,20 @@ def _run_bridge(args: argparse.Namespace, settings: Settings) -> int:
     if not args.once:
         print(json.dumps({**status, "status": "NOT_READY", "reason_code": "BRIDGE_ONCE_REQUIRED"}))
         return 2
+    audit_context = None
+    bar = 0
+    reason = "BRIDGE_FAILURE"
     try:
         with bridge_session(settings.symbol, settings.history_policy()) as terminal:
             common, login, server, read_bar = terminal
             path = common / signal_filename(login, server, settings.symbol)
+            audit_context = common / "Aurum" / "audit", login, path.stem
             with publication(path):
                 if args.history is None:
                     raise ValueError("MODEL_HISTORY_REQUIRED")
                 history = load_inference_history(args.history)
                 candle, point = read_bar()
+                bar = candle.time
                 m15 = history["M15"]
                 if (m15.provider, m15.server, m15.symbol, m15.point) != (
                     "MetaTrader5",
@@ -166,7 +173,6 @@ def _run_bridge(args: argparse.Namespace, settings: Settings) -> int:
                 )
                 if read_bar() != (candle, point):
                     raise ValueError("BRIDGE_BAR_CHANGED")
-                bar = candle.time
                 model_expiry = result["expiry_utc"]
                 result["expiry_utc"] = min(
                     model_expiry, bar + BAR_SECONDS + settings.signal_ttl_seconds
@@ -184,10 +190,28 @@ def _run_bridge(args: argparse.Namespace, settings: Settings) -> int:
                 replace_signal(path, encode_signal(result, context))
                 if int(time()) >= result["expiry_utc"]:
                     raise ValueError("BRIDGE_STALE")
+        reason = "BRIDGE_PUBLISHED"
     except (OSError, ValueError) as exc:
         reason = "BRIDGE_IO" if isinstance(exc, OSError) else str(exc)
         print(json.dumps({**status, "status": "NOT_READY", "reason_code": reason}))
         return 1
+    finally:
+        if audit_context is not None:
+            directory, audit_login, scope = audit_context
+            try:
+                record_bridge(
+                    directory,
+                    login=audit_login,
+                    scope=scope,
+                    symbol=settings.symbol,
+                    model=args.model_version,
+                    bar=bar,
+                    now=int(time()),
+                    reason=reason,
+                    published=reason == "BRIDGE_PUBLISHED",
+                )
+            except (OSError, ValueError):
+                print("AURUM_AUDIT | AUDIT_WRITE_FAILED", file=sys.stderr)
     print(json.dumps({**status, "status": "PUBLISHED", "reason_code": "BRIDGE_PUBLISHED"}))
     return 0
 

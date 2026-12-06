@@ -339,7 +339,30 @@ bool AurumStopObserved(const AurumManagedPosition &position,const double stop)
           (position.type==POSITION_TYPE_BUY ? position.stop+tolerance>=stop : position.stop-tolerance<=stop);
   }
 
-string AurumDispatchPositionAction(const int lock,const string account,const long magic,
+#ifdef __MQL5__
+#include <Aurum/AuditJournal.mqh>
+
+void AurumAuditPosition(const string account,const ulong signal,const AurumManagedPosition &position,
+                        const AurumPositionIntent &intent,const string reason,const string result,
+                        const uint retcode=0)
+  {
+   AurumAuditEvent event;
+   AurumAuditInit(event,"position",result=="REJECTED" ? "WARN" : "INFO",reason,result);
+   event.signal=AurumExecutionSignalId(signal);
+   event.order=intent.entry_order;
+   event.ticket=position.ticket;
+   event.position=position.identifier;
+   event.retcode=retcode;
+   if(intent.action==POSITION_STOP_PENDING || intent.action==POSITION_STOP_SETTLED)
+     {
+      event.sl_before=result=="CONFIRMED" ? 0 : position.stop;
+      event.sl_after=result=="CONFIRMED" ? position.stop : intent.value;
+     }
+   AurumAuditWriteChecked(event,account,StringFormat("%I64u|%I64d",position.identifier,intent.quote_msc));
+  }
+#endif
+
+string AurumDispatchPositionAction(const int lock,const string account,const long magic,const ulong opening_signal,
                                    const AurumManagedPosition &position,const MqlTick &quote,const int max_age,
                                    MqlTradeRequest &request,AurumPositionIntent &intent,bool &entry_safe)
   {
@@ -364,6 +387,9 @@ string AurumDispatchPositionAction(const int lock,const string account,const lon
      {
       PrintFormat("POSITION_CHECK_REJECTED | ticket=%I64u | action=%d | retcode=%u",
                   position.ticket,(int)intent.action,check.retcode);
+#ifdef __MQL5__
+      AurumAuditPosition(account,opening_signal,position,intent,"POSITION_CHECK_REJECTED","REJECTED",check.retcode);
+#endif
       return "POSITION_CHECK_REJECTED";
      }
    entry_safe=false;
@@ -387,6 +413,13 @@ string AurumDispatchPositionAction(const int lock,const string account,const lon
                result.retcode_external,result.order,result.deal);
    if(AurumExecutionAccount()!=account)
       return "POSITION_CONTEXT_CHANGED";
+#ifdef __MQL5__
+   const bool rejected=AurumPositionDefinitiveReject(result);
+   AurumAuditPosition(account,opening_signal,position,intent,partial ? "POSITION_PARTIAL_RESPONSE" : "POSITION_STOP_RESPONSE",
+                      rejected ? "REJECTED" : "PENDING",result.retcode);
+#else
+   (void)opening_signal;
+#endif
    if(AurumPositionDefinitiveReject(result))
      {
       intent.action=partial ? POSITION_PARTIAL_SETTLED : POSITION_STOP_SETTLED;
@@ -435,6 +468,9 @@ string AurumManagePosition(const int lock,const int journal,const long header,co
       if(!AurumAppendPositionIntent(lock,actions.stop))
          return "POSITION_STATE_UNAVAILABLE";
       PrintFormat("POSITION_STOP_CONFIRMED | ticket=%I64u | sl=%.8f",ticket,position.stop);
+#ifdef __MQL5__
+      AurumAuditPosition(account,opening.signal,position,actions.stop,"POSITION_STOP_CONFIRMED","CONFIRMED");
+#endif
       entry_safe=true;
       return "POSITION_STOP_CONFIRMED";
      }
@@ -449,6 +485,9 @@ string AurumManagePosition(const int lock,const int journal,const long header,co
          return "POSITION_STATE_UNAVAILABLE";
       PrintFormat("POSITION_PARTIAL_CONFIRMED | ticket=%I64u | order=%I64u | reduced=%.8f | remaining=%.8f",
                   ticket,basis.partial_order,basis.partial_volume,position.volume);
+#ifdef __MQL5__
+      AurumAuditPosition(account,opening.signal,position,actions.partial,"POSITION_PARTIAL_CONFIRMED","CONFIRMED");
+#endif
       entry_safe=true;
       return "POSITION_PARTIAL_CONFIRMED";
      }
@@ -502,7 +541,8 @@ string AurumManagePosition(const int lock,const int journal,const long header,co
      }
    else
       return "";
-   return AurumDispatchPositionAction(lock,account,magic,position,quote,settings.quote_age,request,intent,entry_safe);
+   return AurumDispatchPositionAction(lock,account,magic,opening.signal,position,quote,settings.quote_age,
+                                      request,intent,entry_safe);
   }
 
 #endif

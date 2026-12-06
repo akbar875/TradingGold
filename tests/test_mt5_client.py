@@ -400,6 +400,7 @@ def test_bridge_cli_invalidates_previous_signal_on_inference_failure(mt5, monkey
 
     from aurum.bridge import HEADER, signal_filename
     from aurum.contracts import Bar, HistorySeries
+    from aurum.journal import read_events
 
     account = mt5.account_info()
     directory = Path(mt5.terminal_info().commondata_path) / "Files"
@@ -455,6 +456,11 @@ def test_bridge_cli_invalidates_previous_signal_on_inference_failure(mt5, monkey
     assert output.read_bytes() == payload
     assert output.with_suffix(".blocked").exists()
     assert json.loads(capsys.readouterr().out)["reason_code"] == "MODEL_EXPIRED"
+    events, incomplete = read_events(directory / "Aurum" / "audit")
+    assert incomplete == 0
+    assert {event["reason_code"] for event in events} == {"BRIDGE_PUBLISHED", "MODEL_EXPIRED"}
+    assert len({event["prediction_ref"] for event in events}) == 1
+    assert all(event["account_mask"] == "***" + str(account.login)[-2:] for event in events)
 
 
 @pytest.mark.parametrize(
