@@ -103,6 +103,8 @@ izin EA, izin akun untuk trading dan Expert Advisor, serta mode demo aktual.
 Gunakan [FAQ](TROUBLESHOOTING.md) untuk gate yang memblokir dan retcode yang ambigu.
 Strategy Tester dapat memeriksa diagnostik closed-bar; bukti eksekusi broker
 memerlukan terminal demo.
+Untuk observasi lintas sesi dan pencatatan bukti per skenario, gunakan
+[checklist forward demo](DEMO_FORWARD_TEST.md).
 
 ## Diagnostik dan history Python
 

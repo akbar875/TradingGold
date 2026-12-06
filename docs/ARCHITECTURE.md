@@ -65,6 +65,7 @@ fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 | benchmark.py | Ablation walk-forward dan holdout, stress biaya/setup, tabel regime/sesi, rolling dan bootstrap trade | AU-025, jalur riset offline |
 | tester_replay.py, TesterReplay.mqh | Ekspor fold OOS dan pembacaan prediksi closed-bar di Strategy Tester signal-only | AU-024 |
 | journal.py, AuditJournal.mqh | Jurnal audit termasking, korelasi Python–EA, rotasi dan ekspor offline | AU-027, lihat [kontrak jurnal](AUDIT_JOURNAL.md) |
+| forward_report.py | Pemeriksaan manifest dan bukti lokal dari sesi demo, status dan reason code dalam JSON | AU-030, lihat [checklist forward](DEMO_FORWARD_TEST.md) |
 | mt5/Experts dan Include | Indikator, regime, setup, skor, reason codes, deduplikasi diagnostik, rencana entry/SL/TP, sizing, proteksi akun, guard pasar, entry dan manajemen posisi demo opt-in | AU-007 sampai AU-016 |
 | dashboard/app.py | Empty states dan konfigurasi Python read-only | Awal; AU-026 belum selesai |
 

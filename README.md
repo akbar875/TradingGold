@@ -162,5 +162,6 @@ ke terminal. Tes compiler mock tidak menjadi bukti compile MetaEditor nyata.
 
 Lihat [laporan tes](docs/TEST_REPORT.md), [instalasi MT5](docs/INSTALL_WINDOWS_MT5.md),
 dan [aturan risiko](docs/RISK_MANAGEMENT.md). Leverage adalah pengaturan broker.
+Untuk observasi broker demo, gunakan [checklist forward dan checker bukti](docs/DEMO_FORWARD_TEST.md).
 Belum ada hasil training v3 dengan histori broker, backtest broker, atau forward demo terverifikasi.
 Lisensi distribusi belum ditetapkan pemilik repo.
