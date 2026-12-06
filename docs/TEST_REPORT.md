@@ -563,6 +563,11 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 
 ## AU-027 — jurnal audit lokal
 
+[PR #58](https://github.com/akbar875/TradingGold/pull/58). Pada Windows dengan
+Python 3.12.14, 98 tes terfokus lulus, termasuk output invalid, penolakan record
+yang memuat login mentah, deduplikasi, dan pencatatan model expired pada bridge.
+Lihat [matriks CI PR](https://github.com/akbar875/TradingGold/pull/58/checks).
+
 MetaEditor **PASS** dengan 0 errors, 0 warnings dan EX5 baru
 (`COMPILE_VERIFIED`, run `03da0c69dfa641758134f6d0f28f5486`).
 `AurumAuditNative.mq5` lulus di terminal portable dengan chart sintetis

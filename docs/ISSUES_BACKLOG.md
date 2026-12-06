@@ -30,7 +30,7 @@
 | AU-024 | [MQL5 tester-compatible OOS signal replay](issues/AU-024-mql5-tester-compatible-oos-signal-replay.md) | P1 | backtest | AU-021, AU-023 | DONE (offline dan fixture native) |
 | AU-025 | [Benchmark ablation, robustness dan Monte Carlo](issues/AU-025-benchmark-ablation-robustness-dan-monte-carlo.md) | P1 | backtest | AU-023 | DONE (offline) |
 | AU-026 | [Dashboard Streamlit monitoring read-only](issues/AU-026-dashboard-streamlit-monitoring-read-only.md) | P1 | dashboard | AU-022, AU-023 | IN_PROGRESS |
-| AU-027 | [Audit logs, journal, telemetry dan alerts](issues/AU-027-audit-logs-journal-telemetry-dan-alerts.md) | P1 | infra | AU-022 | OPEN |
+| AU-027 | [Audit logs, journal, telemetry dan alerts](issues/AU-027-audit-logs-journal-telemetry-dan-alerts.md) | P1 | infra | AU-022 | DONE (offline dan fixture native) |
 | AU-028 | [Comprehensive risk regression dan safety tests](issues/AU-028-comprehensive-risk-regression-dan-safety-tests.md) | P0 | risk | AU-014, AU-015, AU-021 | OPEN |
 | AU-029 | [Panduan Windows MT5, broker suffix, FAQ dan preset](issues/AU-029-panduan-windows-mt5-broker-suffix-faq-dan-preset.md) | P1 | docs | AU-022 | OPEN |
 | AU-030 | [Laporan pengujian dan checklist demo forward test](issues/AU-030-laporan-pengujian-dan-checklist-demo-forward-test.md) | P1 | docs | AU-028, AU-029 | OPEN |
