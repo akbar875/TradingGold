@@ -18,3 +18,6 @@ memblokir entry saat news diwajibkan. Lihat
 [input AI dan fallback](../docs/SIGNAL_SCHEMA.md#input-ea-dan-fallback), dan
 [aturan strategi](../docs/STRATEGY_RULES.md). Verifikasi MetaEditor dan broker
 demo diperlukan sebelum uji forward.
+
+Gunakan [checklist forward demo dan format bukti](../docs/DEMO_FORWARD_TEST.md)
+untuk mencatat interval observasi, skenario yang dijalankan, dan hasil checker.

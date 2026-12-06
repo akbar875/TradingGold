@@ -621,6 +621,24 @@ signal-only di chart. CI Windows menjalankan setup yang sama sebelum suite offli
 | Compile MetaEditor | **PASS**, runner exit `0` dengan proses MetaEditor exit `1`, log 0 errors dan 0 warnings, serta EX5 baru di `reports/mql5/f7d8fb685996477a92f0413fe9de94d5/MQL5/Experts/`. |
 | Chart broker demo dan Strategy Tester | **NOT RUN**. Verifikasi ini memakai build lokal dan fixture offline tanpa sesi broker demo aktif. Pemuatan preset di UI, pembaruan panel dari feed broker, dan rekonsiliasi order demo memerlukan sesi terpisah. |
 
+## AU-030 — checker dan checklist forward demo
+
+Kontrak evidence dan cara reproduksi ada di [checklist forward demo](DEMO_FORWARD_TEST.md).
+[PR #61](https://github.com/akbar875/TradingGold/pull/61). Verifikasi 6 Desember
+2026 (Asia/Jakarta), Windows dan Python 3.12.14.
+Checker dijalankan offline dan hanya membaca bundle lokal. Status checker
+menggambarkan konsistensi manifest, log, dan artefak yang diserahkan.
+
+| Pemeriksaan | Status | Perintah dan bukti |
+|---|---|---|
+| Suite offline Windows | **PASS** | `scripts/test_offline.ps1 -Python <interpreter-3.12.14>` dengan dependensi lingkungan verifikasi AU-029. 391 tes, Ruff, mypy, doctor `SIGNAL_ONLY` dan coverage safety 91–99%. Suite ini berjalan sebelum perubahan log EA terakhir. Verifikasi source akhir ada di tes terfokus dan [checks PR #61](https://github.com/akbar875/TradingGold/pull/61/checks). JUnit dan coverage XML ada di `reports/`. |
+| Kontrak checker dan log EA | **PASS** | `python -m pytest -q tests/test_forward_report.py tests/test_mql5_execution.py`, 21 tes. Fixture sintetis mencakup kedua mode, klaim nol order yang bertentangan dengan audit, log kosong/rusak/parsial, bukti di luar scope, artefak bermasalah, dan fill yang salah. Fixture C++ memeriksa log memuat harga request, sisi, dan deviasi dari request. |
+| Contoh manifest panduan | **PASS** | `python -m aurum.forward_report reports/au030-doc-example/manifest.json` menghasilkan exit `2` dan `NOT RUN` sesuai contoh. Output lokal di `reports/au030-doc-example/forward-report.json`. |
+| Tautan lokal dan hash baseline | **PASS** | 57 tautan dan anchor lokal diperiksa. SHA-256 enam file baseline cocok dengan `docs/BASELINE_HASHES.json`. |
+| Compile MetaEditor | **PASS** | Runner dengan `-MetaEditor` dan `-StandardInclude` sesuai [panduan instalasi](INSTALL_WINDOWS_MT5.md#compile-dan-pasang-ea). Log mencatat 0 error, 0 warning dan EX5 baru di `reports/mql5/f6509bc80de940ae916cf30e20681db9/MQL5/Experts/`. |
+| Forward demo signal-only dan demo-auto | **NOT RUN** | Sesi observasi dengan akun dan feed broker demo belum dijalankan. Checklist mendefinisikan evidence untuk menyatakan hasil. |
+| Strategy Tester dan integrasi broker | **NOT RUN** | Verifikasi AU-030 difokuskan pada pembacaan bukti lokal. |
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,
@@ -628,5 +646,6 @@ signal-only di chart. CI Windows menjalankan setup yang sama sebelum suite offli
 - Verifikasi retry dan recovery pada sesi eksekusi broker demo terpisah.
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
-- Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.
+- Jalankan [checklist demo forward](DEMO_FORWARD_TEST.md) pada akun demo, serta
+  backtest OOS dengan sumber data dan biaya terdokumentasi.
 - Jalankan dashboard setelah memasang extras dan periksa empty/error states.
