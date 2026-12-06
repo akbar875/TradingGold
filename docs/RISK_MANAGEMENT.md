@@ -108,10 +108,11 @@ memerlukan verifikasi native.
   Market/Exchange yang hanya mendukung IOC. Request/Instant memakai FOK.
   Broker dapat menerapkan harga market berdasarkan execution mode dan
   likuiditas. Deviation dan proyeksi risiko tetap estimasi.
-- Sesudah reservasi, EA memeriksa ulang bridge dan kesesuaian konteks order
-  tepat sebelum submit. Prediksi yang kedaluwarsa setelah menyetujui entry,
-  perubahan antara AI dan rules-only, atau gate yang gagal membatalkan
-  percobaan dengan menyelesaikan reservasi.
+- Sesudah reservasi, EA memeriksa ulang exposure, guard pasar, bridge AI,
+  proteksi akun AU-013, budget, dan konteks order. Pemeriksaan akun membaca ulang
+  ekuitas dan riwayat di bawah lock akun, sehingga sentuhan ambang daily loss
+  pada quote chart yang sama menghasilkan `DAILY_LOSS_LIMIT`. Gate yang gagal
+  sebelum submit membatalkan percobaan dengan menyelesaikan reservasi.
   Invalidasi AI dan news memblokir entry baru sesuai kebijakan. Rekonsiliasi
   dan proteksi posisi milik EA tetap berjalan pada jalurnya.
 - Satu lock eksklusif per akun dan server mencakup seluruh simbol pada

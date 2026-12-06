@@ -1,11 +1,11 @@
 # [AU-028] Comprehensive risk regression dan safety tests
 
-- Status: OPEN
+- Status: DONE (regresi offline dan compile MetaEditor)
 - Priority: P0
 - Epic / label: area:risk, priority:P0, type:feature
 - Dependencies: AU-014, AU-015, AU-021
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #28](https://github.com/akbar875/TradingGold/issues/28)
+- PR/commit: [PR #59](https://github.com/akbar875/TradingGold/pull/59), implementasi `d72048a`.
 
 ## Latar belakang
 
@@ -20,18 +20,18 @@ implementasi, bukan klaim source sudah lengkap.
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi kontrak AU-014, AU-015 dan AU-021 serta alur keputusan AU-022.
+- [x] Baca ulang proteksi akun setelah reservasi dan pertahankan reason code fail-closed.
+- [x] Uji kontrol positif, skenario penolakan dan restart melalui fungsi produksi EA dengan broker sintetis.
+- [x] Perbarui panduan risiko dan [bukti pengujian](../TEST_REPORT.md#au-028--regresi-risiko-dan-keselamatan-ea-6-desember-2026). Tes preset memeriksa default signal-only, auto OFF dan demo-only.
+- [x] Review acceptance dan tautkan PR serta commit.
 
 ## Acceptance criteria
 
-- [ ] Semua negative cases fail closed dan tidak memanggil order saat auto OFF.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Skenario negatif teruji memblokir submit. Auto OFF menghasilkan nol panggilan order walaupun rencana BUY valid.
+- [x] Fixture memeriksa reason code, sizing invalid, dan hasil ambigu yang tetap menunggu rekonsiliasi.
+- [x] Regresi offline dan MetaEditor PASS. Strategy Tester serta broker demo NOT RUN pada AU-028, dengan batas bukti dicatat di laporan pengujian.
+- [x] Dokumentasi menjelaskan perilaku aktual dan batas verifikasi sintetis.
 
 ## Skenario tes
 
