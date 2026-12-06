@@ -614,6 +614,8 @@ signal-only di chart. CI Windows menjalankan setup yang sama sebelum suite offli
 | Pemeriksaan | Hasil |
 |---|---|
 | Setup dari venv bersih di Windows | **PASS** dengan Python 3.12.14 melalui `-Python`. Instalasi extra `dev,ml` selesai. Doctor exit `0` dengan `OFFLINE / BROKER_NOT_CHECKED`, `WAIT` dan `execution_available=false`. |
+| Suite offline Windows | **PASS**, 372 tes, Ruff lint/format, mypy, doctor offline, dan coverage safety 91–99%. |
+| CI AU-029 | **PASS** untuk Windows dan Linux pada Python 3.11 dan 3.12 di commit `b0a149b`. Lihat [run PR #60](https://github.com/akbar875/TradingGold/actions/runs/47643121208). |
 | Kontrak setup dan safety | **PASS**, 108 tes terfokus termasuk interpreter hilang/tidak didukung, simbol invalid/suffix persis, izin MT5 pada fixture, preset non-eksekusi dan hash enam baseline. |
 | Tautan panduan | **PASS**, 40 tautan dan anchor lokal pada README v3, panduan MT5, FAQ dan README EA. |
 | Compile MetaEditor | **PASS**, runner exit `0` dengan proses MetaEditor exit `1`, log 0 errors dan 0 warnings, serta EX5 baru di `reports/mql5/f7d8fb685996477a92f0413fe9de94d5/MQL5/Experts/`. |

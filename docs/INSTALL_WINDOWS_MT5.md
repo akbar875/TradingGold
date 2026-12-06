@@ -109,7 +109,7 @@ memerlukan terminal demo.
 Pasang ekstra `[mt5]` sesuai README. Gunakan terminal demo yang sudah login dan
 nama simbol persis, misalnya `XAUUSDm`. Adapter memakai sesi yang ditemukan
 terminal melalui `initialize()`. Pemilihan simbol bisa menambahkannya ke Market
-Watch. Seluruh operasi tetap berstatus `WAIT` dengan `execution_available=false`.
+Watch. Keluaran CLI tetap memakai `action=WAIT` dan `execution_available=false`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e '.[mt5]'
