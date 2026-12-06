@@ -1,6 +1,6 @@
 # Backlog implementasi
 
-33 seed lokal. AU-003 juga terverifikasi di [GitHub #3](https://github.com/akbar875/TradingGold/issues/3). Status fondasi tidak berarti produk siap trading.
+33 seed lokal dan 33 issue berjudul sama di [GitHub](https://github.com/akbar875/TradingGold/issues?q=is%3Aissue) terverifikasi pada AU-031. Tabel ini mencatat status implementasi fondasi.
 
 | ID | Issue | Prioritas | Area | Dependencies | Status |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@
 | AU-028 | [Comprehensive risk regression dan safety tests](issues/AU-028-comprehensive-risk-regression-dan-safety-tests.md) | P0 | risk | AU-014, AU-015, AU-021 | DONE (regresi offline dan compile MetaEditor) |
 | AU-029 | [Panduan Windows MT5, broker suffix, FAQ dan preset](issues/AU-029-panduan-windows-mt5-broker-suffix-faq-dan-preset.md) | P1 | docs | AU-022 | DONE (panduan, setup offline dan compile) |
 | AU-030 | [Laporan pengujian dan checklist demo forward test](issues/AU-030-laporan-pengujian-dan-checklist-demo-forward-test.md) | P1 | docs | AU-028, AU-029 | DONE (checker dan checklist; forward demo NOT RUN) |
-| AU-031 | [Issue templates, backlog dan publisher idempotent](issues/AU-031-issue-templates-backlog-dan-publisher-idempotent.md) | P0 | infra | AU-002 | IN_PROGRESS |
+| AU-031 | [Issue templates, backlog dan publisher idempotent](issues/AU-031-issue-templates-backlog-dan-publisher-idempotent.md) | P0 | infra | AU-002 | DONE (publisher dan rekonsiliasi GitHub) |
 | AU-032 | [Release candidate, versioning dan handoff](issues/AU-032-release-candidate-versioning-dan-handoff.md) | P1 | docs | AU-030, AU-031 | OPEN |
 | AU-033 | [Skenario live safeguards dan manual review gate](issues/AU-033-skenario-live-safeguards-dan-manual-review-gate.md) | P1 | risk | AU-014 | OPEN |
 

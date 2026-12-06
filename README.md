@@ -141,18 +141,29 @@ satu fold prediksi OOS untuk Strategy Tester lokal dalam mode signal-only. Lihat
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/publish_issues.py --dry-run --provider auto
-# Publikasi manual setelah review, jika GitHub CLI terautentikasi tersedia:
-.\.venv\Scripts\python.exe scripts/publish_issues.py --publish --provider github
+# Publikasi setelah review dengan CLI provider yang sudah terautentikasi
+.\.venv\Scripts\python.exe scripts/publish_issues.py --publish --provider auto
 .\scripts\compile_mql5.ps1 -MetaEditor 'C:\Program Files\MetaTrader 5\metaeditor64.exe'
 ```
 
-Publisher default dry-run, memakai `--body-file`, dan melewati marker AU yang
-sudah ada pada issue terbuka maupun tertutup. Hanya GitHub didukung pada scaffold
-ini. Label opsional `--label` harus sudah tersedia di repo; publikasi tidak
-menutup atau mengubah issue existing pada mode publikasi seed.
+Publisher membaca `origin` dan memilih `gh` untuk github.com atau `glab` untuk
+gitlab.com, termasuk proyek dalam subgroup GitLab. Provider eksplisit harus cocok
+dengan remote. Dry-run default berjalan tanpa jaringan dan memvalidasi seluruh
+33 berkas seed. Publikasi membaca body dari Markdown, melewati marker AU yang
+sudah ada di issue terbuka atau tertutup, dan melaporkan jumlah dibuat serta
+dilewati. Marker ganda di remote menghentikan publikasi sebelum pembuatan issue.
+Jika run melaporkan `INCOMPLETE`, jalankan ulang secara berurutan agar inventaris
+dibaca ulang. Jalankan satu publisher per repo karena API tidak menyediakan
+pembuatan issue yang atomik berdasarkan marker AU.
+
+`--label` opsional dan dapat diulang untuk setiap label pada issue yang baru
+dibuat. GitHub memerlukan label yang sudah ada. GitLab dapat membuat label proyek
+yang belum ada ketika memberi label pada issue baru. Publikasi seed melewati
+issue yang sudah ada beserta label dan statusnya.
 Penyelesaian issue milik akun sendiri melalui publisher memerlukan
-`--complete AU-004 --pull-request <nomor> --publish`; tanpa `--publish` tetap
-dry-run. Publisher memverifikasi PR sudah merged ke `main` repo ini dan memiliki
+`--complete AU-031 --pull-request <nomor> --publish` pada GitHub. Tanpa
+`--publish`, penyelesaian tetap dry-run. Publisher memverifikasi PR sudah merged
+ke `main` repo ini dan memiliki
 baris `Issue: #<issue>` (atau closing keyword GitHub). Issue milik orang lain ditolak.
 
 Runner compile memakai workspace unik di `reports/mql5/`, timeout default
