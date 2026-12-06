@@ -605,11 +605,27 @@ mengembalikan `DAILY_LOSS_LIMIT` dengan nol submit.
 | Compile MetaEditor | **PASS**, 0 errors, 0 warnings, log dan EX5 baru di `reports/mql5/2f66a07064e34002aa146f4083d0fccf/MQL5/Experts/`. |
 | Strategy Tester dan broker demo | **NOT RUN** pada AU-028. Fixture memakai broker sintetis. Jalur produksi menolak submit pada Strategy Tester. Verifikasi fill, stop/freeze dan retcode broker dicatat pada pengujian demo terpisah. |
 
+## AU-029 — setup Windows dan verifikasi MT5
+
+[PR #60](https://github.com/akbar875/TradingGold/pull/60), implementasi `fe62f46`,
+menyatukan setup PowerShell, panduan suffix dan izin, FAQ, dan verifikasi preset
+signal-only di chart. CI Windows menjalankan setup yang sama sebelum suite offline.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Setup dari venv bersih di Windows | **PASS** dengan Python 3.12.14 melalui `-Python`. Instalasi extra `dev,ml` selesai. Doctor exit `0` dengan `OFFLINE / BROKER_NOT_CHECKED`, `WAIT` dan `execution_available=false`. |
+| Suite offline Windows | **PASS**, 372 tes, Ruff lint/format, mypy, doctor offline, dan coverage safety 91–99%. |
+| CI AU-029 | **PASS** untuk Windows dan Linux pada Python 3.11 dan 3.12 di commit `b0a149b`. Lihat [run PR #60](https://github.com/akbar875/TradingGold/actions/runs/47643121208). |
+| Kontrak setup dan safety | **PASS**, 108 tes terfokus termasuk interpreter hilang/tidak didukung, simbol invalid/suffix persis, izin MT5 pada fixture, preset non-eksekusi dan hash enam baseline. |
+| Tautan panduan | **PASS**, 40 tautan dan anchor lokal pada README v3, panduan MT5, FAQ dan README EA. |
+| Compile MetaEditor | **PASS**, runner exit `0` dengan proses MetaEditor exit `1`, log 0 errors dan 0 warnings, serta EX5 baru di `reports/mql5/f7d8fb685996477a92f0413fe9de94d5/MQL5/Experts/`. |
+| Chart broker demo dan Strategy Tester | **NOT RUN**. Verifikasi ini memakai build lokal dan fixture offline tanpa sesi broker demo aktif. Pemuatan preset di UI, pembaruan panel dari feed broker, dan rekonsiliasi order demo memerlukan sesi terpisah. |
+
 ## Verifikasi manual yang masih dibutuhkan
 
-- Compile source dan include pada MetaEditor, periksa log/artifact baru.
-- Pasang EA di chart M15 demo dan verifikasi panel WAIT, default signal-only,
-  blokir news unknown, serta hasil retry dan recovery pada broker demo.
+- Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,
+  dan jumlah order baru sesuai [runbook AU-029](INSTALL_WINDOWS_MT5.md#verifikasi-pada-chart-demo).
+- Verifikasi retry dan recovery pada sesi eksekusi broker demo terpisah.
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
 - Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.

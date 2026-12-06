@@ -18,8 +18,19 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      - run: python -m pip install -e ".[dev,ml]"
-      - run: python scripts/test_offline.py
+      - name: Windows setup from a clean venv
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\scripts\setup_windows.ps1 -Python (Get-Command python).Source
+      - name: Windows offline checks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\scripts\test_offline.ps1
+      - name: Linux offline checks
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install -e ".[dev,ml]"
+          python scripts/test_offline.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
