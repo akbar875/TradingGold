@@ -580,6 +580,31 @@ satu ekor parsial, dan mencocokkan `prediction_ref` lintas bahasa.
 Strategy Tester dan transaksi broker demo **NOT RUN**. Bukti native berasal
 dari fixture audit sintetis.
 
+## AU-028 — regresi risiko dan keselamatan EA, 6 Desember 2026
+
+[PR #59](https://github.com/akbar875/TradingGold/pull/59) menguji jalur entry
+sintetis berdasarkan fungsi produksi EA. Harness memakai implementasi plan,
+sizing, request, reserve, submit dan rekonsiliasi jurnal, dengan adapter
+terminal, input pasar dan broker yang disimulasikan.
+
+| Kasus | Bukti |
+|---|---|
+| Auto OFF dan input valid | Rencana BUY tetap valid, nol `OrderCheck` dan nol submit. Pada kontrol demo sintetis, satu request membawa SL/TP dan timeout masuk rekonsiliasi. |
+| Min lot, margin, dan leverage | Budget min lot, margin bebas kurang, kalkulasi margin gagal, leverage mismatch dan ekuitas invalid memblokir submit. `OrderCheck` yang mengembalikan `TRADE_RETCODE_NO_MONEY` juga menghasilkan nol submit. |
+| Guard pasar dan AI | Spread lebar, news unknown dan AI stale memblokir submit. Perubahan news, AI, daily loss dan budget setelah reservasi menghasilkan nol submit serta reservasi yang selesai. |
+| Akun, restart dan freeze | Real/disconnect, posisi netting asing, perubahan quote, gagal menulis reservasi dan stop/freeze invalid memblokir submit. Timeout dari broker sintetis menahan submit ulang setelah restart. Fixture akun dan posisi terpisah memeriksa latch harian persisten, stop BUY/SELL yang monoton dan freeze saat modifikasi. |
+
+Kontrol negatif mengulang skenario ekuitas menyentuh ambang daily loss setelah
+reservasi dengan fungsi `TryDemoEntry` dari `8aec299`. Kode lama memanggil
+submit sekali dan mengembalikan `EXECUTION_RECONCILE_PENDING`. Kode AU-028
+mengembalikan `DAILY_LOSS_LIMIT` dengan nol submit.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Suite offline CI | **PASS** di Windows dan Linux dengan Python 3.11 dan 3.12 untuk commit implementasi `d72048a`. Lihat [matriks CI PR #59](https://github.com/akbar875/TradingGold/pull/59/checks). |
+| Compile MetaEditor | **PASS**, 0 errors, 0 warnings, log dan EX5 baru di `reports/mql5/2f66a07064e34002aa146f4083d0fccf/MQL5/Experts/`. |
+| Strategy Tester dan broker demo | **NOT RUN** pada AU-028. Fixture memakai broker sintetis. Jalur produksi menolak submit pada Strategy Tester. Verifikasi fill, stop/freeze dan retcode broker dicatat pada pengujian demo terpisah. |
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Compile source dan include pada MetaEditor, periksa log/artifact baru.
