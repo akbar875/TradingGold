@@ -639,6 +639,24 @@ menggambarkan konsistensi manifest, log, dan artefak yang diserahkan.
 | Forward demo signal-only dan demo-auto | **NOT RUN** | Sesi observasi dengan akun dan feed broker demo belum dijalankan. Checklist mendefinisikan evidence untuk menyatakan hasil. |
 | Strategy Tester dan integrasi broker | **NOT RUN** | Verifikasi AU-030 difokuskan pada pembacaan bukti lokal. |
 
+## AU-031 — publisher issue dan rekonsiliasi seed
+
+Verifikasi 6 Desember 2026 (Asia/Jakarta). Scope perubahan mencakup publisher,
+backlog, dan dokumentasi infra. [PR #62](https://github.com/akbar875/TradingGold/pull/62).
+
+| Pemeriksaan | Status | Bukti |
+|---|---|---|
+| Inventaris GitHub | **PASS** | API GitHub mencatat 33 issue dengan ID dan judul identik dengan seed lokal, tanpa duplikat. PR dikeluarkan dari inventaris issue. |
+| Publisher GitHub terautentikasi | **PASS** | Dua run dengan `--publish`, pertama `--provider github`, lalu `--provider auto`. Keduanya melaporkan `RECONCILED`, `created: 0`, `skipped: 33`. |
+| Kontrak offline publisher | **PASS** | 32 tes di `tests/test_scaffold.py`. Kasus mencakup kedua provider, dry-run tanpa jaringan, fail-closed untuk seed dan inventaris invalid, penolakan respons create tanpa URL, serta rerun setelah respons pembuatan hilang. |
+| Hash baseline | **PASS** | Seluruh enam SHA-256 cocok dengan `docs/BASELINE_HASHES.json`. |
+| Suite offline CI | Lihat hasil per runner | [Checks PR #62](https://github.com/akbar875/TradingGold/pull/62/checks) untuk Windows/Linux dengan Python 3.11/3.12. |
+| Publikasi GitLab aktual | **NOT RUN** | `origin` menggunakan GitHub. Jalur `glab` diuji dengan mock CLI. |
+| Compile MetaEditor dan sesi broker | **NOT RUN** | Scope AU-031 mencakup infrastruktur issue. |
+
+Seed yang sudah terbit dilewati saat rekonsiliasi, termasuk 33 issue GitHub
+yang belum memiliki label. Label opsional hanya diterapkan pada issue baru.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,
