@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased — 23 November 2026
+## 0.3.0rc1 — kandidat handoff fondasi
+
+- Arsip sumber instalasi Windows/MT5 dari commit Git tertentu, dengan manifest
+  versi Python, versi properti EA dan SHA-256 per berkas. Prosedur build,
+  verifikasi dan batas penggunaan tercatat di [handoff RC](docs/RELEASE_HANDOFF.md).
+- AU-019–AU-022: evaluasi offline purged walk-forward, quality gate dan registry
+  model, inferensi closed-bar, bridge atomik dan konfirmasi AI di EA.
+- AU-023–AU-025: backtest biaya, ekspor/replay OOS dan benchmark ketahanan offline.
+- AU-027–AU-031: jurnal audit lokal, regresi risiko, panduan instalasi Windows,
+  checker bukti forward demo dan penerbit issue idempotent.
+- Default EA dan preset tetap signal-only. Dashboard masih menampilkan empty
+  states read-only. Lihat [laporan tes](docs/TEST_REPORT.md) untuk bukti
+  verifikasi dan skenario broker yang masih `NOT RUN`.
+
+### Perubahan sejak 0.3.0.dev0
 
 - AU-004: compile terisolasi per run, parameter CLI MetaEditor resmi, timeout,
   validasi ringkasan log dan EX5 baru, serta status kegagalan dengan reason code.

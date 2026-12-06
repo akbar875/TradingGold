@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aurum-expert-ai"
-version = "0.3.0.dev0"
+version = "0.3.0rc1"
 description = "Fondasi riset dan monitoring XAUUSD MT5, tanpa eksekusi Python"
 readme = "README.md"
 requires-python = ">=3.11"

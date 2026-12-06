@@ -48,5 +48,4 @@ AU-006: kualitas data dan snapshot tertutup M15/H1/H4 lulus verifikasi offline d
 [PR #38](https://github.com/akbar875/TradingGold/pull/38).
 AU-007: snapshot indikator M15/H1 lulus fixture offline di
 [PR #39](https://github.com/akbar875/TradingGold/pull/39). MetaEditor dan terminal NOT RUN.
-AU-026/031 masih IN_PROGRESS.
-Issue lokal lainnya OPEN.
+AU-026 masih IN_PROGRESS. AU-033 masih OPEN.

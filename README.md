@@ -3,6 +3,9 @@
 Fondasi pengembangan Aurum v3 untuk XAUUSD pada MetaTrader 5 Windows.
 **Status: scaffolding fase A, belum siap trading atau rilis produk.**
 
+Lihat [handoff kandidat fondasi](docs/RELEASE_HANDOFF.md) untuk versi, arsip
+sumber yang dapat dibangun ulang, cara verifikasi, dan status gate pengujian.
+
 Default `SIGNAL_ONLY=true`, `AutoTrade=false`, `DemoOnly=true`. EA
 menampilkan snapshot indikator M15/H1/H4, market regime, dan hasil diagnostik
 setup M15. Kandidat teknikal BUY/SELL memiliki ID dan rincian skor heuristik.
