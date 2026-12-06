@@ -26,15 +26,20 @@ Lihat [aturan strategi](docs/STRATEGY_RULES.md) dan
 
 ## Mulai di Windows
 
-Pasang Python 3.11+ 64-bit, lalu dari root repo:
+Pasang Python 3.11+ 64-bit, lalu jalankan dari root repo dengan PowerShell:
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml]"
-.\.venv\Scripts\python.exe -m aurum.cli doctor --offline
+.\scripts\setup_windows.ps1
 .\.venv\Scripts\python.exe -m aurum.cli show-config
 .\scripts\test_offline.ps1
 ```
+
+Setup membuat `.venv`, memasang extra `dev` dan `ml`, lalu menjalankan doctor
+offline. Jika launcher `py` tidak menemukan Python, jalankan setup dengan
+`-Python 'C:\path\ke\python.exe'` memakai lokasi interpreter yang terpasang.
+Untuk memasang EA, memilih simbol broker, dan memeriksa panel di akun demo,
+ikuti [panduan MT5](docs/INSTALL_WINDOWS_MT5.md). Lihat [FAQ](docs/TROUBLESHOOTING.md)
+jika setup atau diagnostik berhenti.
 
 `scripts/test_offline.ps1` menjalankan pemeriksaan yang sama dengan CI.
 Di Linux gunakan `python scripts/test_offline.py` setelah memasang extra dev.
