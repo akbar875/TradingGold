@@ -5,6 +5,7 @@
 - Epic / label: area:infra, priority:P0, type:feature
 - Dependencies: AU-002
 - Publication: [GitHub #31](https://github.com/akbar875/TradingGold/issues/31)
+- PR: [#62](https://github.com/akbar875/TradingGold/pull/62)
 
 ## Latar belakang
 
@@ -30,6 +31,7 @@ dan [panduan penggunaan](../../README.md).
 - [x] Deteksi provider, validasi seluruh seed sebelum autentikasi, dan laporkan hasil publikasi.
 - [x] Uji input invalid, inventaris remote bermasalah, dan rerun setelah publikasi terputus.
 - [x] Perbarui panduan dan [laporan tes](../TEST_REPORT.md#au-031--publisher-issue-dan-rekonsiliasi-seed).
+- [x] Tinjau acceptance dan tautkan [PR #62](https://github.com/akbar875/TradingGold/pull/62).
 
 ## Acceptance criteria
 
