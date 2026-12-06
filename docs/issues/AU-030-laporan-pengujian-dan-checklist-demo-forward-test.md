@@ -1,11 +1,11 @@
 # [AU-030] Laporan pengujian dan checklist demo forward test
 
-- Status: OPEN
+- Status: DONE (checker dan checklist; forward demo NOT RUN)
 - Priority: P1
 - Epic / label: area:docs, priority:P1, type:feature
 - Dependencies: AU-028, AU-029
 - Publication: [GitHub #30](https://github.com/akbar875/TradingGold/issues/30)
-- PR/commit: implementasi di branch `codex/au-030-forward-test-report`.
+- PR/commit: [PR #61](https://github.com/akbar875/TradingGold/pull/61), checker awal `edbff16`.
 
 ## Latar belakang
 
@@ -27,14 +27,14 @@ Lihat [checklist demo forward](../DEMO_FORWARD_TEST.md) dan
 - [x] Implementasikan checker dengan reason code yang menolak bukti invalid.
 - [x] Tambahkan kasus positif, negatif, dan regression yang relevan.
 - [x] Perbarui dokumentasi dan bukti di `docs/TEST_REPORT.md`.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan PR/commit.
 
 ## Acceptance criteria
 
-- [ ] Tidak ada klaim broker test tanpa bukti; reproduction commands.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Status broker tercatat `NOT RUN` dengan alasan dan perintah reproduksi tersedia.
+- [x] Input invalid menghasilkan exit `2` dan reason code, diverifikasi pada tes checker.
+- [x] Tes yang relevan lulus dan status `NOT RUN` dilaporkan beserta alasannya.
+- [x] Checklist mendokumentasikan sumber, cakupan, dan keterbatasan bukti.
 
 ## Skenario tes
 

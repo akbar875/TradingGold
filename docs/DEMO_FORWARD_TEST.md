@@ -110,5 +110,9 @@ perbandingan dengan slippage masuk tinjauan broker dan mode eksekusi.
 
 Ekspor dari [jurnal audit](AUDIT_JOURNAL.md#ekspor-dan-kegagalan) dapat membantu
 meninjau ID dan retcode. Schema audit saat ini menyimpan identitas order/deal dan
-event stop. Simpan bukti harga request/fill dan input chart dari sumber operator
-secara terpisah. Cadangkan bundle secara lokal sesuai kebijakan privasi repo.
+event stop. Di Experts, `DEMO_EXECUTION_RESPONSE` memuat `request_price`, `side`,
+dan `deviation_points`. Gunakan `request_price` dari percobaan yang cocok dengan
+ID signal/order/deal, lalu ambil harga fill dari deal terkonfirmasi di History.
+Field `requested` pada log menunjukkan volume. Jika percobaan yang tepat belum
+dapat diidentifikasi setelah retry atau timeout, catat skenario slippage sebagai
+`NOT RUN`. Cadangkan bundle secara lokal sesuai kebijakan privasi repo.

@@ -352,9 +352,10 @@ bool AurumSubmitDemoRequest(const string account,const MqlTradeRequest &request,
                                            request.sl,request.tp,request.comment);
    const int error=GetLastError();
    trade.Result(result);
-   PrintFormat("DEMO_EXECUTION_RESPONSE | signal=%s | magic=%I64u | call=%d | error=%d | retcode=%u | external=%d | order=%I64u | deal=%I64u | requested=%.8f | confirmed=%.8f | price=%.8f",
+   PrintFormat("DEMO_EXECUTION_RESPONSE | signal=%s | magic=%I64u | call=%d | error=%d | retcode=%u | external=%d | order=%I64u | deal=%I64u | requested=%.8f | confirmed=%.8f | price=%.8f | request_price=%.8f | side=%s | deviation_points=%I64u",
                request.comment,request.magic,(int)submitted,error,result.retcode,result.retcode_external,
-               result.order,result.deal,request.volume,result.volume,result.price);
+               result.order,result.deal,request.volume,result.volume,result.price,request.price,
+               buy ? "BUY" : "SELL",request.deviation);
    return true;
   }
 

@@ -106,6 +106,9 @@ struct DemoFixture {
     int submissions = 0;
     MqlTradeResult response;
     MqlTradeRequest last_request;
+    double logged_request_price = 0;
+    string logged_side;
+    ulong logged_deviation = 0;
     MqlTick quote{1900, 2003.0, 2003.1, 1900000};
     long stops = 0, freeze = 0;
     double tick_size = 0.01, min_volume = 0.01, max_volume = 5, volume_step = 0.01;
@@ -202,6 +205,13 @@ bool OrderSend(const MqlTradeRequest &request, MqlTradeResult &result) {
     return result.retcode != TRADE_RETCODE_TIMEOUT;
 }
 template<class... Args> void PrintFormat(const char *, Args...) {}
+void PrintFormat(const char *format, const string &, ulong, int, int, uint, int, ulong, ulong,
+                 double, double, double, double request_price, const char *side, ulong deviation) {
+    assert(std::strstr(format, " | request_price=%.8f | side=%s | deviation_points=%I64u"));
+    demo.logged_request_price = request_price;
+    demo.logged_side = side;
+    demo.logged_deviation = deviation;
+}
 string StringSubstr(const string &value, int start, int count) { return value.substr(start, count); }
 
 int FileOpen(const string &path, int flags) {
@@ -355,6 +365,8 @@ void RequestAndDemoPermissions() {
     assert(demo.submissions == 1 && result.retcode == TRADE_RETCODE_TIMEOUT);
     assert(demo.last_request.sl == plan.stop_loss && demo.last_request.tp == plan.take_profit &&
            demo.last_request.magic == magic && demo.last_request.deviation == 2 && demo.last_request.comment == id);
+    assert(demo.logged_request_price == demo.last_request.price && demo.logged_side == "SELL" &&
+           demo.logged_deviation == demo.last_request.deviation);
 }
 
 void JournalRestartAndLateFill() {
