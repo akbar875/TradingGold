@@ -1,4 +1,4 @@
-; Reserved for later demo validation. Execution remains disabled in foundation.
+; Demo validation preset. Same signal-only inputs as Signal_Only.set.
 InpSignalOnly=true
 InpEnableAutoTrade=false
 InpDemoOnly=true

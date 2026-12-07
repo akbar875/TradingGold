@@ -3,6 +3,9 @@
 Fondasi pengembangan Aurum v3 untuk XAUUSD pada MetaTrader 5 Windows.
 **Status: scaffolding fase A, belum siap trading atau rilis produk.**
 
+Lihat [handoff kandidat fondasi](docs/RELEASE_HANDOFF.md) untuk versi, arsip
+sumber yang dapat dibangun ulang, cara verifikasi, dan status gate pengujian.
+
 Default `SIGNAL_ONLY=true`, `AutoTrade=false`, `DemoOnly=true`. EA
 menampilkan snapshot indikator M15/H1/H4, market regime, dan hasil diagnostik
 setup M15. Kandidat teknikal BUY/SELL memiliki ID dan rincian skor heuristik.
@@ -26,15 +29,20 @@ Lihat [aturan strategi](docs/STRATEGY_RULES.md) dan
 
 ## Mulai di Windows
 
-Pasang Python 3.11+ 64-bit, lalu dari root repo:
+Pasang Python 3.11+ 64-bit, lalu jalankan dari root repo dengan PowerShell:
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml,dashboard]"
-.\.venv\Scripts\python.exe -m aurum.cli doctor --offline
+.\scripts\setup_windows.ps1
 .\.venv\Scripts\python.exe -m aurum.cli show-config
 .\scripts\test_offline.ps1
 ```
+
+Setup membuat `.venv`, memasang extra `dev`, `ml`, dan `dashboard`, lalu menjalankan doctor
+offline. Jika launcher `py` tidak menemukan Python, jalankan setup dengan
+`-Python 'C:\path\ke\python.exe'` memakai lokasi interpreter yang terpasang.
+Untuk memasang EA, memilih simbol broker, dan memeriksa panel di akun demo,
+ikuti [panduan MT5](docs/INSTALL_WINDOWS_MT5.md). Lihat [FAQ](docs/TROUBLESHOOTING.md)
+jika setup atau diagnostik berhenti.
 
 `scripts/test_offline.ps1` menjalankan pemeriksaan yang sama dengan CI.
 Di Linux gunakan `python scripts/test_offline.py` setelah memasang extras di atas.
@@ -95,6 +103,9 @@ panduan **v2 historis**; file yang disebut di sana belum tentu tersedia.
 `xauusd-trading-demo.html` adalah simulasi paper trading terpisah, bukan dashboard
 live. Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
 
+Audit EA dan bridge Python bisa diekspor secara lokal ke CSV atau JSONL.
+Lihat [panduan jurnal audit](docs/AUDIT_JOURNAL.md) untuk filter dan korelasi ID.
+
 ## Pekerjaan berikutnya
 
 Builder fitur historis Python memakai candle M15/H1/H4 tertutup dan
@@ -135,18 +146,29 @@ satu fold prediksi OOS untuk Strategy Tester lokal dalam mode signal-only. Lihat
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/publish_issues.py --dry-run --provider auto
-# Publikasi manual setelah review, jika GitHub CLI terautentikasi tersedia:
-.\.venv\Scripts\python.exe scripts/publish_issues.py --publish --provider github
+# Publikasi setelah review dengan CLI provider yang sudah terautentikasi
+.\.venv\Scripts\python.exe scripts/publish_issues.py --publish --provider auto
 .\scripts\compile_mql5.ps1 -MetaEditor 'C:\Program Files\MetaTrader 5\metaeditor64.exe'
 ```
 
-Publisher default dry-run, memakai `--body-file`, dan melewati marker AU yang
-sudah ada pada issue terbuka maupun tertutup. Hanya GitHub didukung pada scaffold
-ini. Label opsional `--label` harus sudah tersedia di repo; publikasi tidak
-menutup atau mengubah issue existing pada mode publikasi seed.
+Publisher membaca `origin` dan memilih `gh` untuk github.com atau `glab` untuk
+gitlab.com, termasuk proyek dalam subgroup GitLab. Provider eksplisit harus cocok
+dengan remote. Dry-run default berjalan tanpa jaringan dan memvalidasi seluruh
+33 berkas seed. Publikasi membaca body dari Markdown, melewati marker AU yang
+sudah ada di issue terbuka atau tertutup, dan melaporkan jumlah dibuat serta
+dilewati. Marker ganda di remote menghentikan publikasi sebelum pembuatan issue.
+Jika run melaporkan `INCOMPLETE`, jalankan ulang secara berurutan agar inventaris
+dibaca ulang. Jalankan satu publisher per repo karena API tidak menyediakan
+pembuatan issue yang atomik berdasarkan marker AU.
+
+`--label` opsional dan dapat diulang untuk setiap label pada issue yang baru
+dibuat. GitHub memerlukan label yang sudah ada. GitLab dapat membuat label proyek
+yang belum ada ketika memberi label pada issue baru. Publikasi seed melewati
+issue yang sudah ada beserta label dan statusnya.
 Penyelesaian issue milik akun sendiri melalui publisher memerlukan
-`--complete AU-004 --pull-request <nomor> --publish`; tanpa `--publish` tetap
-dry-run. Publisher memverifikasi PR sudah merged ke `main` repo ini dan memiliki
+`--complete AU-031 --pull-request <nomor> --publish` pada GitHub. Tanpa
+`--publish`, penyelesaian tetap dry-run. Publisher memverifikasi PR sudah merged
+ke `main` repo ini dan memiliki
 baris `Issue: #<issue>` (atau closing keyword GitHub). Issue milik orang lain ditolak.
 
 Runner compile memakai workspace unik di `reports/mql5/`, timeout default
@@ -156,5 +178,6 @@ ke terminal. Tes compiler mock tidak menjadi bukti compile MetaEditor nyata.
 
 Lihat [laporan tes](docs/TEST_REPORT.md), [instalasi MT5](docs/INSTALL_WINDOWS_MT5.md),
 dan [aturan risiko](docs/RISK_MANAGEMENT.md). Leverage adalah pengaturan broker.
+Untuk observasi broker demo, gunakan [checklist forward dan checker bukti](docs/DEMO_FORWARD_TEST.md).
 Belum ada hasil training v3 dengan histori broker, backtest broker, atau forward demo terverifikasi.
 Lisensi distribusi belum ditetapkan pemilik repo.

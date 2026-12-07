@@ -11,6 +11,7 @@
 #include <Aurum/PositionManagement.mqh>
 #include <Aurum/MarketSafetyTerminal.mqh>
 #include <Aurum/DashboardSnapshot.mqh>
+#include <Aurum/AuditJournal.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
@@ -20,6 +21,7 @@ input bool InpRequireLeverage2000 = true;
 input bool InpRequireAI = false;
 input string InpAIModelVersion = "";     // Registry model version (lowercase SHA-256)
 input long InpAIModelExpiryUtc = 0;      // Registry expiry, UTC epoch seconds
+input int InpAuditAlertCooldownSeconds = 300;
 input int InpAISignalTtlSeconds = 120;
 input string InpTesterReplaySha256 = "";
 input int InpTesterReplayServerOffsetMinutes = 0;
@@ -97,13 +99,16 @@ string SetupClaimPath;
 datetime LastSetupClaim;
 datetime LastExecutionCheck;
 string ExecutionStatus;
-string LastExecutionAlert;
 string LastSubmittedSignal;
 string PositionStatus;
 string PanelScope;
 datetime PanelBar;
 datetime PanelExpiry;
 long PanelAiExpiryUtc;
+long PanelAuditBarUtc;
+string PanelAuditSignal;
+string LastAuditDecision;
+string LastAuditRejection;
 
 struct AurumAIReading
   {
@@ -114,6 +119,11 @@ struct AurumAIReading
 
 int OnInit()
   {
+   if(InpAuditAlertCooldownSeconds<=0 || InpAuditAlertCooldownSeconds>86400)
+     {
+      Print("AUDIT_SETTINGS_INVALID");
+      return INIT_PARAMETERS_INCORRECT;
+     }
    if(InpSignalOnly==InpEnableAutoTrade || !InpDemoOnly || InpExecutionDeviationPoints<0 ||
       (InpProvisionDemoExecutionState && !InpSignalOnly))
      {
@@ -511,6 +521,54 @@ void RecordSignalDiagnostic(const string scope,const AurumSignalResult &result,c
             " (server) | ",SignalReasons(action,result)," | ",SignalCandidate(result," | ")," | ",plan_text);
   }
 
+void RecordAuditDecision(const string scope,const datetime bar,const long bar_utc,const string action,
+                         const string reason,const AurumSignalResult &signal,const string ai_status)
+  {
+   AurumAuditEvent event;
+   AurumAuditInit(event,"decision",action=="WAIT" ? "WARN" : "INFO",reason,action);
+   event.signal=signal.signal_id;
+   event.bar_utc=bar_utc;
+   event.model=AurumBridgeModelVersion(InpAIModelVersion) ? InpAIModelVersion : "";
+   event.model_status=ai_status;
+   for(int index=0;index<signal.reason_count;++index)
+      event.reasons+=(index==0 ? "" : "|")+signal.reasons[index];
+   const string identity=IntegerToString(bar>0 ? (long)bar : (long)TimeGMT()/900*900);
+   const string account=scope=="" ? "unknown" : scope;
+   const string key=account+"|"+identity+"|"+action+"|"+reason+"|"+signal.signal_id+"|"+
+                    ai_status+"|"+event.reasons+"|"+IntegerToString(bar_utc);
+   if(key==LastAuditDecision)
+      return;
+   if(bar_utc>0 && event.model!="")
+     {
+      AurumBridgeContext context;
+      context.account_login=IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
+      context.server=AccountInfoString(ACCOUNT_SERVER);
+      context.symbol=_Symbol;
+      event.prediction_ref=AurumAuditPredictionReference(AurumBridgeFilename(context),bar_utc,event.model);
+     }
+   if(AurumAuditWriteChecked(event,account,identity))
+      LastAuditDecision=key;
+  }
+
+void RecordEntryAudit(const string account,const AurumExecutionRecord &record,const string reason,
+                      const string result,const string symbol="",const uint check_retcode=0)
+  {
+   AurumAuditEvent event;
+   AurumAuditInit(event,"entry",result=="REJECTED" ? "WARN" : "INFO",reason,result);
+   event.signal=AurumExecutionSignalId(record.signal);
+   event.symbol=symbol;
+   event.order=record.order;
+   event.deal=record.deal;
+   event.retcode=check_retcode!=0 ? check_retcode : record.retcode;
+   if(result=="FILLED")
+     {
+      const long position=HistoryDealGetInteger(record.deal,DEAL_POSITION_ID);
+      if(position>0)
+         event.position=(ulong)position;
+     }
+   AurumAuditWriteChecked(event,account,event.signal+"|"+IntegerToString(record.attempt));
+  }
+
 bool ExecutionContextMatches(const string account,const string scope,const AurumIndicatorSnapshot &snapshot,
                              const MqlTick &quote,const AurumTradePlan &plan)
   {
@@ -592,6 +650,7 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
      {
       PrintFormat("DEMO_EXECUTION_CHECK | signal=%s | retcode=%u | error=%d",
                   signal.signal_id,checked.retcode,GetLastError());
+      RecordEntryAudit(account,candidate,"EXECUTION_CHECK_REJECTED","REJECTED","",checked.retcode);
       return "EXECUTION_CHECK_REJECTED";
      }
    if(!ExecutionContextMatches(account,scope,snapshot,quote,plan))
@@ -599,11 +658,10 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
    candidate.phase=EXEC_RESERVED;
    if(!AurumAppendExecution(journal,candidate))
       return "EXECUTION_STATE_UNAVAILABLE";
+   RecordEntryAudit(account,candidate,"EXECUTION_RESERVED","PENDING");
    // A crash here leaves a durable reservation. Unknown outcomes always block further sends.
    string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
    datetime market_time=0;
-   if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
-      final_block="EXECUTION_BUDGET_CHANGED";
    if(final_block=="")
      {
       market_time=ReadEntryMarketSafety(scope,true,snapshot,quote,market);
@@ -617,6 +675,17 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
       AurumAIReading latest_ai;
       ReadEntryAI(scope,true,snapshot,quote,latest_ai);
       final_block=AurumRecheckAI(InpRequireAI,ai.status,latest_ai.status,latest_ai.prediction.action,signal);
+      if(final_block=="")
+        {
+         // Equity and account limits can change without a new quote on this chart.
+         AccountRisk.InvalidateHistory();
+         AccountRisk.Read(_Symbol,RiskSettings,InpEmergencyKillSwitch,risk);
+         AurumAddAccountRiskBlocks(risk,signal);
+         if(signal.reason_count!=0)
+            final_block=signal.reasons[0];
+        }
+      if(final_block=="" && !AurumExecutionBudgetStillValid(request,plan,size,SizingSettings))
+         final_block="EXECUTION_BUDGET_CHANGED";
       if(final_block=="" && (!ExecutionContextMatches(account,scope,snapshot,quote,plan) ||
                             TimeTradeServer()!=market_time))
          final_block="EXECUTION_CONTEXT_CHANGED";
@@ -648,6 +717,8 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
                    AurumExecutionResponse(result.retcode,result.order,result.deal,candidate.attempt) : EXEC_AWAITING;
    if(!AurumAppendExecution(journal,candidate))
       return "EXECUTION_STATE_UNAVAILABLE";
+   RecordEntryAudit(account,candidate,"EXECUTION_BROKER_RESPONSE",
+                    candidate.phase==EXEC_SETTLED || candidate.phase==EXEC_RETRY ? "REJECTED" : "PENDING");
    if(candidate.phase==EXEC_RETRY)
       return "EXECUTION_RETRY_WAIT_QUOTE";
    return candidate.phase==EXEC_SETTLED ? "EXECUTION_REJECTED" : "EXECUTION_RECONCILE_PENDING";
@@ -754,6 +825,9 @@ string ProcessDemoJournal(const int lock,const int journal,const long header,con
          return "EXECUTION_STATE_UNAVAILABLE";
       PrintFormat("DEMO_EXECUTION_RECONCILED | signal=%s | magic=%I64d | order=%I64u | deal=%I64u | retcode=%u",
                   AurumExecutionSignalId(previous.signal),previous.magic,previous.order,previous.deal,previous.retcode);
+      const string executed_symbol=HistoryOrderGetString(previous.order,ORDER_SYMBOL);
+      RecordEntryAudit(account,previous,previous.deal==0 ? "EXECUTION_NO_FILL_CONFIRMED" : "EXECUTION_FILL_RECONCILED",
+                       previous.deal==0 ? "NO_FILL" : "FILLED",executed_symbol);
       // A fresh attempt, if any, will refresh all broker state on the next tick.
       return previous.deal==0 ? "EXECUTION_NO_FILL_CONFIRMED" : "EXECUTION_FILL_RECONCILED";
      }
@@ -839,9 +913,17 @@ void RecordExecutionAlert(const string status)
                        status=="EXECUTION_OWNERSHIP_UNKNOWN" || status=="EXECUTION_RETRY_BROKER_EVIDENCE" ||
                         status=="EXECUTION_MAGIC_CHANGED" || status=="POSITION_STATE_UNAVAILABLE" ||
                         status=="POSITION_OWNERSHIP_UNKNOWN" || status=="POSITION_BASIS_UNAVAILABLE";
-   if(critical && status!=LastExecutionAlert)
+   if(!critical)
+      return;
+   const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+   const datetime now=TimeGMT();
+   if(AurumAuditAlertDue(scope,status,now,InpAuditAlertCooldownSeconds))
+     {
       Print("CRITICAL | ",status," | symbol=",_Symbol);
-   LastExecutionAlert=critical ? status : "";
+      AurumAuditEvent event;
+      AurumAuditInit(event,"alert","CRITICAL",status,"ACTIVE");
+      AurumAuditWriteChecked(event,scope=="" ? "unknown" : scope,IntegerToString(now));
+     }
   }
 
 void CheckDemoTick(const string scope,const AurumSignalResult &signal,const bool eligible)
@@ -853,6 +935,23 @@ void CheckDemoTick(const string scope,const AurumSignalResult &signal,const bool
       return;
    LastExecutionCheck=now;
    ExecutionStatus=RunDemoExecution(scope,signal,eligible,false,true);
+   if(eligible && ExecutionStatus!="" && ExecutionStatus!="EXECUTION_FILL_RECONCILED" &&
+      ExecutionStatus!="EXECUTION_NO_FILL_CONFIRMED" && ExecutionStatus!="EXECUTION_CHECK_REJECTED" &&
+      ExecutionStatus!="EXECUTION_REJECTED")
+     {
+      const string key=signal.signal_id+"|"+ExecutionStatus;
+      if(key!=LastAuditRejection)
+        {
+         AurumAuditEvent event;
+         const bool pending=StringFind(ExecutionStatus,"PENDING")>=0 ||
+                            ExecutionStatus=="EXECUTION_RETRY_WAIT_QUOTE" ||
+                            ExecutionStatus=="EXECUTION_DUPLICATE_SIGNAL";
+         AurumAuditInit(event,"entry",pending ? "INFO" : "WARN",ExecutionStatus,pending ? "PENDING" : "BLOCKED");
+         event.signal=signal.signal_id;
+         if(AurumAuditWriteChecked(event,AurumExecutionAccount(),signal.signal_id))
+            LastAuditRejection=key;
+        }
+     }
    RecordExecutionAlert(ExecutionStatus);
   }
 
@@ -1034,6 +1133,13 @@ void ExpireChartSignal()
    if(reason!="")
      {
       PanelExpiry=0;
+      AurumSignalResult signal;
+      ZeroMemory(signal);
+      signal.signal_id=PanelAuditSignal;
+      const string scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+      if(scope==PanelScope)
+         RecordAuditDecision(scope,PanelBar,PanelAuditBarUtc,"WAIT",reason,signal,
+                             reason=="BRIDGE_STALE" ? reason : "");
       Comment(ChartHeader(),"WAIT | ",reason);
       PublishDashboardWait(reason);
      }
@@ -1049,6 +1155,10 @@ void OnTick()
    if(InpEmergencyKillSwitch || (!MQLInfoInteger(MQL_TESTER) && !TerminalInfoInteger(TERMINAL_CONNECTED)))
      {
       TerminalCalendar.Invalidate();
+      AurumSignalResult empty;
+      ZeroMemory(empty);
+      RecordAuditDecision(scope,iTime(_Symbol,PERIOD_M15,0),0,"WAIT",
+                          InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED",empty,"");
       Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
       PublishDashboardWait(InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED");
       return;
@@ -1075,6 +1185,8 @@ void OnTick()
    const string latest_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
    if(scope!=latest_scope)
      {
+      ZeroMemory(signal);
+      RecordAuditDecision(latest_scope,0,0,"WAIT","SIGNAL_ACCOUNT_CHANGED",signal,"");
       Comment(header,"WAIT | SIGNAL_ACCOUNT_CHANGED");
       PublishDashboardWait("SIGNAL_ACCOUNT_CHANGED");
       return;
@@ -1092,6 +1204,8 @@ void OnTick()
       CheckDemoTick(scope,signal,false);
       AurumAddAccountRiskBlocks(account_risk,signal);
       RecordTesterReplay(ai,"WAIT",signal);
+      RecordAuditDecision(scope,iTime(_Symbol,PERIOD_M15,0),0,"WAIT",
+                          signal.reason_count>0 ? signal.reasons[0] : "INDICATORS_NOT_READY",signal,ai.status);
       Comment(header,SignalReasons("WAIT",signal),"\n",SignalAIText(ai),regime_line,
               PositionStatus=="" ? "" : "\n"+PositionStatus);
       PublishDashboardWait(EnumToString(status));
@@ -1111,6 +1225,10 @@ void OnTick()
      {
       CheckDemoTick(scope,signal,false);
       RecordTesterReplay(ai,"WAIT",signal,"PLAN_CONTEXT_CHANGED");
+      AurumSignalResult empty;
+      ZeroMemory(empty);
+      const string current_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+      RecordAuditDecision(current_scope,0,0,"WAIT","PLAN_CONTEXT_CHANGED",empty,"");
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
       PublishDashboardWait("PLAN_CONTEXT_CHANGED");
       return;
@@ -1123,6 +1241,12 @@ void OnTick()
    AurumAddAccountRiskBlocks(account_risk,signal);
 
    const string action=AurumDecisionAction(signal,plan_status==PLAN_VALID,sizing_status==SIZING_VALID);
+   long audit_bar_utc=0,audit_utc_offset=0;
+   AurumSignalUtc((long)TimeTradeServer(),(long)TimeGMT(),(long)quote.time,(long)snapshot.m15_open,
+                  (long)snapshot.decision_time,InpPlanMaxQuoteAgeSeconds,audit_bar_utc,audit_utc_offset);
+   RecordAuditDecision(scope,snapshot.decision_time,audit_bar_utc,action,
+                       signal.reason_count>0 ? signal.reasons[0] : (action=="WAIT" ? "NO_VALID_PLAN" : "SIGNAL_READY"),
+                       signal,ai.status);
    RecordTesterReplay(ai,action,signal);
    if(InpEnableAutoTrade)
       CheckDemoTick(scope,signal,action!="WAIT");
@@ -1130,6 +1254,8 @@ void OnTick()
      {
       PanelScope=scope;
       PanelBar=snapshot.decision_time;
+      PanelAuditBarUtc=audit_bar_utc;
+      PanelAuditSignal=signal.signal_id;
       PanelExpiry=plan.expires_at;
       PanelAiExpiryUtc=ai.status=="BRIDGE_VALID" ? ai.prediction.expiry_utc : 0;
       const datetime model_expiry_server=(datetime)(PanelAiExpiryUtc+ai.utc_offset);
@@ -1206,6 +1332,12 @@ void OnTimer()
                                                            AccountInfoString(ACCOUNT_SERVER),_Symbol))
          PublishDashboardWait("SIGNAL_ACCOUNT_CHANGED");
      }
+   const bool connected=TerminalInfoInteger(TERMINAL_CONNECTED);
+   const string audit_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+   AurumAuditEvent heartbeat;
+   AurumAuditInit(heartbeat,"telemetry",connected ? "INFO" : "WARN",
+                  connected ? "TERMINAL_CONNECTED" : "MT5_DISCONNECTED",connected ? "READY" : "OFFLINE");
+   AurumAuditWriteChecked(heartbeat,audit_scope=="" ? "unknown" : audit_scope,IntegerToString((long)TimeGMT()/60));
    const bool refresh_calendar=InpRequireNewsFilter && !MQLInfoInteger(MQL_TESTER);
    if(refresh_calendar && !InpEmergencyKillSwitch)
      {

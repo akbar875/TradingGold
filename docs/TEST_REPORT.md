@@ -580,12 +580,126 @@ Percobaan awal mengalami satu timeout subprocess PowerShell pada fixture log
 compiler sintetis (`embedded-text`). Kasus itu lulus saat suite diulang.
 Ke-25 tes monitoring juga lulus setelah skala UTC eksplisit ditambahkan ke kurva.
 
+## AU-027 — jurnal audit lokal
+
+[PR #58](https://github.com/akbar875/TradingGold/pull/58). Pada Windows dengan
+Python 3.12.14, 98 tes terfokus lulus, termasuk output invalid, penolakan record
+yang memuat login mentah, deduplikasi, dan pencatatan model expired pada bridge.
+Lihat [matriks CI PR](https://github.com/akbar875/TradingGold/pull/58/checks).
+
+MetaEditor **PASS** dengan 0 errors, 0 warnings dan EX5 baru
+(`COMPILE_VERIFIED`, run `03da0c69dfa641758134f6d0f28f5486`).
+`AurumAuditNative.mq5` lulus di terminal portable dengan chart sintetis
+AURUMTEST, login 0, jaringan dibatasi ke proxy lokal yang tertutup, dan algo
+trading nonaktif. Fixture memeriksa rotasi berdasarkan batas ukuran, pemulihan
+setelah ekor parsial, masking dan cooldown per reason code. Python membaca
+empat event native (WAIT stale, reject, fill dan konfirmasi stop), melaporkan
+satu ekor parsial, dan mencocokkan `prediction_ref` lintas bahasa.
+
+Strategy Tester dan transaksi broker demo **NOT RUN**. Bukti native berasal
+dari fixture audit sintetis.
+
+## AU-028 — regresi risiko dan keselamatan EA, 6 Desember 2026
+
+[PR #59](https://github.com/akbar875/TradingGold/pull/59) menguji jalur entry
+sintetis berdasarkan fungsi produksi EA. Harness memakai implementasi plan,
+sizing, request, reserve, submit dan rekonsiliasi jurnal, dengan adapter
+terminal, input pasar dan broker yang disimulasikan.
+
+| Kasus | Bukti |
+|---|---|
+| Auto OFF dan input valid | Rencana BUY tetap valid, nol `OrderCheck` dan nol submit. Pada kontrol demo sintetis, satu request membawa SL/TP dan timeout masuk rekonsiliasi. |
+| Min lot, margin, dan leverage | Budget min lot, margin bebas kurang, kalkulasi margin gagal, leverage mismatch dan ekuitas invalid memblokir submit. `OrderCheck` yang mengembalikan `TRADE_RETCODE_NO_MONEY` juga menghasilkan nol submit. |
+| Guard pasar dan AI | Spread lebar, news unknown dan AI stale memblokir submit. Perubahan news, AI, daily loss dan budget setelah reservasi menghasilkan nol submit serta reservasi yang selesai. |
+| Akun, restart dan freeze | Real/disconnect, posisi netting asing, perubahan quote, gagal menulis reservasi dan stop/freeze invalid memblokir submit. Timeout dari broker sintetis menahan submit ulang setelah restart. Fixture akun dan posisi terpisah memeriksa latch harian persisten, stop BUY/SELL yang monoton dan freeze saat modifikasi. |
+
+Kontrol negatif mengulang skenario ekuitas menyentuh ambang daily loss setelah
+reservasi dengan fungsi `TryDemoEntry` dari `8aec299`. Kode lama memanggil
+submit sekali dan mengembalikan `EXECUTION_RECONCILE_PENDING`. Kode AU-028
+mengembalikan `DAILY_LOSS_LIMIT` dengan nol submit.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Suite offline CI | **PASS** di Windows dan Linux dengan Python 3.11 dan 3.12 untuk commit implementasi `d72048a`. Lihat [matriks CI PR #59](https://github.com/akbar875/TradingGold/pull/59/checks). |
+| Compile MetaEditor | **PASS**, 0 errors, 0 warnings, log dan EX5 baru di `reports/mql5/2f66a07064e34002aa146f4083d0fccf/MQL5/Experts/`. |
+| Strategy Tester dan broker demo | **NOT RUN** pada AU-028. Fixture memakai broker sintetis. Jalur produksi menolak submit pada Strategy Tester. Verifikasi fill, stop/freeze dan retcode broker dicatat pada pengujian demo terpisah. |
+
+## AU-029 — setup Windows dan verifikasi MT5
+
+[PR #60](https://github.com/akbar875/TradingGold/pull/60), implementasi `fe62f46`,
+menyatukan setup PowerShell, panduan suffix dan izin, FAQ, dan verifikasi preset
+signal-only di chart. CI Windows menjalankan setup yang sama sebelum suite offline.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Setup dari venv bersih di Windows | **PASS** dengan Python 3.12.14 melalui `-Python`. Instalasi extra `dev,ml` selesai. Doctor exit `0` dengan `OFFLINE / BROKER_NOT_CHECKED`, `WAIT` dan `execution_available=false`. |
+| Suite offline Windows | **PASS**, 372 tes, Ruff lint/format, mypy, doctor offline, dan coverage safety 91–99%. |
+| CI AU-029 | **PASS** untuk Windows dan Linux pada Python 3.11 dan 3.12 di commit `b0a149b`. Lihat [run PR #60](https://github.com/akbar875/TradingGold/actions/runs/47643121208). |
+| Kontrak setup dan safety | **PASS**, 108 tes terfokus termasuk interpreter hilang/tidak didukung, simbol invalid/suffix persis, izin MT5 pada fixture, preset non-eksekusi dan hash enam baseline. |
+| Tautan panduan | **PASS**, 40 tautan dan anchor lokal pada README v3, panduan MT5, FAQ dan README EA. |
+| Compile MetaEditor | **PASS**, runner exit `0` dengan proses MetaEditor exit `1`, log 0 errors dan 0 warnings, serta EX5 baru di `reports/mql5/f7d8fb685996477a92f0413fe9de94d5/MQL5/Experts/`. |
+| Chart broker demo dan Strategy Tester | **NOT RUN**. Verifikasi ini memakai build lokal dan fixture offline tanpa sesi broker demo aktif. Pemuatan preset di UI, pembaruan panel dari feed broker, dan rekonsiliasi order demo memerlukan sesi terpisah. |
+
+## AU-030 — checker dan checklist forward demo
+
+Kontrak evidence dan cara reproduksi ada di [checklist forward demo](DEMO_FORWARD_TEST.md).
+[PR #61](https://github.com/akbar875/TradingGold/pull/61). Verifikasi 6 Desember
+2026 (Asia/Jakarta), Windows dan Python 3.12.14.
+Checker dijalankan offline dan hanya membaca bundle lokal. Status checker
+menggambarkan konsistensi manifest, log, dan artefak yang diserahkan.
+
+| Pemeriksaan | Status | Perintah dan bukti |
+|---|---|---|
+| Suite offline Windows | **PASS** | `scripts/test_offline.ps1 -Python <interpreter-3.12.14>` dengan dependensi lingkungan verifikasi AU-029. 391 tes, Ruff, mypy, doctor `SIGNAL_ONLY` dan coverage safety 91–99%. Suite ini berjalan sebelum perubahan log EA terakhir. Verifikasi source akhir ada di tes terfokus dan [checks PR #61](https://github.com/akbar875/TradingGold/pull/61/checks). JUnit dan coverage XML ada di `reports/`. |
+| Kontrak checker dan log EA | **PASS** | `python -m pytest -q tests/test_forward_report.py tests/test_mql5_execution.py`, 21 tes. Fixture sintetis mencakup kedua mode, klaim nol order yang bertentangan dengan audit, log kosong/rusak/parsial, bukti di luar scope, artefak bermasalah, dan fill yang salah. Fixture C++ memeriksa log memuat harga request, sisi, dan deviasi dari request. |
+| Contoh manifest panduan | **PASS** | `python -m aurum.forward_report reports/au030-doc-example/manifest.json` menghasilkan exit `2` dan `NOT RUN` sesuai contoh. Output lokal di `reports/au030-doc-example/forward-report.json`. |
+| Tautan lokal dan hash baseline | **PASS** | 57 tautan dan anchor lokal diperiksa. SHA-256 enam file baseline cocok dengan `docs/BASELINE_HASHES.json`. |
+| Compile MetaEditor | **PASS** | Runner dengan `-MetaEditor` dan `-StandardInclude` sesuai [panduan instalasi](INSTALL_WINDOWS_MT5.md#compile-dan-pasang-ea). Log mencatat 0 error, 0 warning dan EX5 baru di `reports/mql5/f6509bc80de940ae916cf30e20681db9/MQL5/Experts/`. |
+| Forward demo signal-only dan demo-auto | **NOT RUN** | Sesi observasi dengan akun dan feed broker demo belum dijalankan. Checklist mendefinisikan evidence untuk menyatakan hasil. |
+| Strategy Tester dan integrasi broker | **NOT RUN** | Verifikasi AU-030 difokuskan pada pembacaan bukti lokal. |
+
+## AU-031 — publisher issue dan rekonsiliasi seed
+
+Verifikasi 6 Desember 2026 (Asia/Jakarta). Scope perubahan mencakup publisher,
+backlog, dan dokumentasi infra. [PR #62](https://github.com/akbar875/TradingGold/pull/62).
+
+| Pemeriksaan | Status | Bukti |
+|---|---|---|
+| Inventaris GitHub | **PASS** | API GitHub mencatat 33 issue dengan ID dan judul identik dengan seed lokal, tanpa duplikat. PR dikeluarkan dari inventaris issue. |
+| Publisher GitHub terautentikasi | **PASS** | Dua run dengan `--publish`, pertama `--provider github`, lalu `--provider auto`. Keduanya melaporkan `RECONCILED`, `created: 0`, `skipped: 33`. |
+| Kontrak offline publisher | **PASS** | 32 tes di `tests/test_scaffold.py`. Kasus mencakup kedua provider, dry-run tanpa jaringan, fail-closed untuk seed dan inventaris invalid, penolakan respons create tanpa URL, serta rerun setelah respons pembuatan hilang. |
+| Hash baseline | **PASS** | Seluruh enam SHA-256 cocok dengan `docs/BASELINE_HASHES.json`. |
+| Suite offline CI | Lihat hasil per runner | [Checks PR #62](https://github.com/akbar875/TradingGold/pull/62/checks) untuk Windows/Linux dengan Python 3.11/3.12. |
+| Publikasi GitLab aktual | **NOT RUN** | `origin` menggunakan GitHub. Jalur `glab` diuji dengan mock CLI. |
+| Compile MetaEditor dan sesi broker | **NOT RUN** | Scope AU-031 mencakup infrastruktur issue. |
+
+Seed yang sudah terbit dilewati saat rekonsiliasi, termasuk 33 issue GitHub
+yang belum memiliki label. Label opsional hanya diterapkan pada issue baru.
+
+## AU-032 — handoff kandidat fondasi
+
+[PR #63](https://github.com/akbar875/TradingGold/pull/63), implementasi
+`9d79092`. Verifikasi dilakukan pada Windows dan Python 3.12.14.
+Status di bawah berlaku untuk paket sumber `0.3.0rc1` dan properti EA `3.00`.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Reproduksibilitas dan integritas | **PASS**. Dua build terpisah dari `9d79092` menghasilkan ZIP identik, SHA-256 `160d6047dc664a20712ff0245d8cdab345f05110f2c448f8992c043963e12482`. Verifier lulus dan 157 hash manifest cocok dengan hasil ekstraksi, termasuk enam baseline. CI membangun ulang arsip untuk SHA run, dengan checksum yang berbeda saat commit berubah. |
+| Kontrak arsip dan safety | **PASS**, 12 tes terfokus. Mencakup runtime privat yang ditanam sebagai fixture, perubahan working tree dan konversi Git lokal, versi/baseline invalid, file wajib hilang, penolakan overwrite, ZIP rusak, dan preset non-eksekusi. |
+| Setup dan suite offline dari ekstraksi | **PASS**, venv bersih melalui `scripts/setup_windows.ps1`. `scripts/test_offline.ps1` menghasilkan JUnit dengan 416 tes, tanpa gagal, error, atau skip, dan laporan coverage di `reports/au032-9d79092/extracted/reports/`. |
+| Tautan dokumentasi | **PASS**. Tautan dan anchor lokal diperiksa pada handoff, README, changelog, dan README MT5. |
+| Compile dari arsip | **PASS**. MetaEditor build 6368 menghasilkan EX5 baru 218.020 byte dan log 0 errors, 0 warnings dari sumber hasil ekstraksi. Run `4075056a8834428aae4ded83471c89f6` di `reports/au032-9d79092/extracted/reports/mql5/`. |
+| Broker demo, Strategy Tester, histori broker | **NOT RUN**. Verifikasi handoff memakai ekstraksi bersih, fixture, dan MetaEditor tanpa menjalankan sesi broker. |
+
+Lihat [runbook kandidat](RELEASE_HANDOFF.md) dan [matriks CI PR #63](https://github.com/akbar875/TradingGold/pull/63/checks).
+
 ## Verifikasi manual yang masih dibutuhkan
 
-- Compile source dan include pada MetaEditor, periksa log/artifact baru.
-- Pasang EA di chart M15 demo dan verifikasi panel WAIT, default signal-only,
-  blokir news unknown, serta hasil retry dan recovery pada broker demo.
+- Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,
+  dan jumlah order baru sesuai [runbook AU-029](INSTALL_WINDOWS_MT5.md#verifikasi-pada-chart-demo).
+- Verifikasi retry dan recovery pada sesi eksekusi broker demo terpisah.
 - Setelah modul produk tersedia: history/suffix/freshness, parser bridge lintas
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
-- Demo forward dan backtest OOS dengan sumber data/biaya terdokumentasi.
+- Jalankan [checklist demo forward](DEMO_FORWARD_TEST.md) pada akun demo, serta
+  backtest OOS dengan sumber data dan biaya terdokumentasi.
 - Jalankan monitoring dashboard dengan terminal demo.

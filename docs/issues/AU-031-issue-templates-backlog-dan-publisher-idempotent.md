@@ -1,11 +1,11 @@
 # [AU-031] Issue templates, backlog dan publisher idempotent
 
-- Status: IN_PROGRESS
+- Status: DONE (publisher dan verifikasi seed GitHub)
 - Priority: P0
 - Epic / label: area:infra, priority:P0, type:feature
 - Dependencies: AU-002
-- Publication: NOT PUBLISHED
-- PR/commit: lihat riwayat Git; belum ada PR khusus issue ini.
+- Publication: [GitHub #31](https://github.com/akbar875/TradingGold/issues/31)
+- PR: [#62](https://github.com/akbar875/TradingGold/pull/62)
 
 ## Latar belakang
 
@@ -13,37 +13,42 @@ Seluruh pekerjaan terdokumentasi sebagai issue yang siap publish.
 
 ## Scope dan deliverable
 
-docs/issues/*.md, templates gh, CLI gh/glab auto-detect, dry-run, dedupe by AU ID.
+33 seed Markdown, indeks backlog, formulir GitHub untuk bug dan fitur, dan
+publisher dengan deteksi `gh`/`glab`, dry-run, serta deduplikasi berdasarkan ID AU.
 
-File/modul terkait: pyproject.toml, config/, scripts/, .github/, docs/. Nama modul yang belum tersedia adalah target
-implementasi, bukan klaim source sudah lengkap.
+Deteksi mendukung github.com dan gitlab.com dari `origin`. Publish memakai
+body Markdown dan inventaris issue terbuka maupun tertutup. Rekonsiliasi
+dilakukan berurutan dengan satu publisher per repo. GitHub menyediakan jalur
+terpisah untuk menyelesaikan issue milik akun sendiri setelah PR terkait merged.
+
+File terkait: [publisher](../../scripts/publish_issues.py),
+[template GitHub](../../.github/ISSUE_TEMPLATE), [backlog](../ISSUES_BACKLOG.md),
+dan [panduan penggunaan](../../README.md).
 
 ## Tasks
 
-- [ ] Verifikasi dependensi issue dan kontrak input/output.
-- [ ] Implementasikan scope di atas dengan reason code dan fail-closed path.
-- [ ] Tambahkan kasus positif, negatif, dan regression yang relevan.
-- [ ] Perbarui dokumentasi, konfigurasi, serta bukti di docs/TEST_REPORT.md.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Verifikasi AU-002 dan kontrak input/output.
+- [x] Deteksi provider, validasi seluruh seed sebelum autentikasi, dan laporkan hasil publikasi.
+- [x] Uji input invalid, inventaris remote bermasalah, dan rerun setelah publikasi terputus.
+- [x] Perbarui panduan dan [laporan tes](../TEST_REPORT.md#au-031--publisher-issue-dan-rekonsiliasi-seed).
+- [x] Tinjau acceptance dan tautkan [PR #62](https://github.com/akbar875/TradingGold/pull/62).
 
 ## Acceptance criteria
 
-- [ ] Semua 33 issue lokal ada, remote publish ketika auth tersedia; recap factual.
-- [ ] Input invalid tidak menghasilkan sinyal/order/hasil sukses palsu.
-- [ ] Tes yang relevan PASS; tes yang tidak tersedia ditulis NOT RUN dengan alasan.
-- [ ] Dokumentasi menyebut perilaku aktual dan keterbatasan, tanpa klaim profit.
+- [x] Seluruh 33 issue ada secara lokal dan di GitHub. Judul cocok dan tidak ada ID ganda.
+- [x] Seed kosong, hilang, ganda, atau di luar manifest menghentikan publikasi.
+- [x] Dua run publisher terautentikasi di GitHub masing-masing melaporkan 0 dibuat dan 33 dilewati.
+- [x] Tes mock membuktikan jalur GitLab dan pemulihan setelah respons pembuatan hilang.
+  Publikasi aktual di GitLab **NOT RUN** karena `origin` proyek ini menggunakan GitHub.
+- [x] README menjelaskan cakupan provider, label, rerun, serta keterbatasan publikasi paralel.
 
 ## Skenario tes
 
-Offline import/config, input invalid, error exit, rerun idempotent; pytest dan lint.
-
-Offline: `python -m pytest -q`; lint: `python -m ruff check python tests scripts dashboard`.
-Kompilasi terminal jika relevan: `./scripts/compile_mql5.ps1 -MetaEditor <path>`.
-Kasus tambahan harus mengikuti scope dan AC spesifik di atas; tes umum saja tidak
-cukup untuk menutup issue.
+`python -m pytest -q tests/test_scaffold.py` untuk kontrak publisher dan
+`scripts/test_offline.ps1` untuk regresi fondasi. Verifikasi remote memakai
+`scripts/publish_issues.py --publish --provider auto` setelah review dan autentikasi.
 
 ## Definition of done
 
-Source/contract nyata, AC terverifikasi, negative-case tests dan dokumentasi
-diperbarui, bukti tes disimpan, lalu status dan referensi PR/commit diperbarui.
-Status seed bukan bukti bahwa implementasi produk telah selesai.
+Kontrak publisher terverifikasi, bukti dicatat, dan issue ditutup melalui
+publisher setelah PR terkait merged ke `main`.
