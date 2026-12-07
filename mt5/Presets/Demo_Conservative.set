@@ -2,6 +2,7 @@
 InpSignalOnly=true
 InpEnableAutoTrade=false
 InpDemoOnly=true
+InpLiveTradingConfirmation=
 InpRequireLeverage2000=true
 InpRequireAI=false
 InpAIModelVersion=

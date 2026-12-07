@@ -93,6 +93,10 @@ file `.set` untuk pengaturan MT5 dan YAML untuk pengaturan Python.
    Jika terminal, akun demo, tick atau history tidak tersedia, catat skenario
    yang tertunda sebagai `NOT RUN` dengan alasannya.
 
+Chart menampilkan tipe akun, `LIVE: DISABLED` dan status order pada baris atas.
+Pertahankan `InpLiveTradingConfirmation` kosong. Pengujian chart dan broker
+menggunakan akun demo. [Safeguards AU-033](RISK_MANAGEMENT.md#safeguards-live-dan-manual-review-au-033)
+
 ### Sesi demo-auto terpisah
 
 Jika menjadwalkan sesi eksekusi demo, gunakan satu mesin per akun dan ikuti
