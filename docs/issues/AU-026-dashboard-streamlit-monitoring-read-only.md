@@ -1,11 +1,11 @@
 # [AU-026] Dashboard Streamlit monitoring read-only
 
-- Status: IN_PROGRESS (implementasi dan verifikasi lokal)
+- Status: DONE (implementasi dan verifikasi offline)
 - Priority: P1
 - Epic / label: area:dashboard, priority:P1, type:feature
 - Dependencies: AU-022, AU-023
 - Publication: [GitHub #26](https://github.com/akbar875/TradingGold/issues/26)
-- PR/commit: [commit integrasi](https://github.com/akbar875/TradingGold/commit/dbbb9cb) dan [laporan pengujian](../TEST_REPORT.md#au-026--dashboard-monitoring-read-only).
+- PR/commit: [PR #65](https://github.com/akbar875/TradingGold/pull/65) dan [laporan pengujian](../TEST_REPORT.md#au-026--dashboard-monitoring-read-only).
 
 ## Latar belakang
 

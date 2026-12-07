@@ -563,7 +563,7 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 
 ## AU-026 — dashboard monitoring read-only
 
-[GitHub #26](https://github.com/akbar875/TradingGold/issues/26) menambahkan
+[PR #65](https://github.com/akbar875/TradingGold/pull/65) menambahkan
 publikasi snapshot EA opsional dan dashboard lokal untuk laporan AU-023.
 
 | Pemeriksaan | Hasil |
@@ -585,6 +585,10 @@ pada Python 3.11/3.12 lulus. Kompilasi ulang menghasilkan log MetaEditor
 dengan 0 errors, 0 warnings dan EX5 baru pada run
 `eaa26e7afe1f4cd49d4c3dfa01560cea`.
 [CI integrasi AU-026](https://github.com/akbar875/TradingGold/actions/runs/47744097460).
+
+Pada integrasi dengan AU-033, 34 tes terfokus lulus. MetaEditor menghasilkan
+EX5 baru dan log 0 errors, 0 warnings (run `ba1f662cd7e544f7bb3903483206289a`).
+[CI integrasi AU-026 dan AU-033](https://github.com/akbar875/TradingGold/actions/runs/47745840611).
 
 ## AU-027 — jurnal audit lokal
 
