@@ -72,6 +72,7 @@ def test_presets_keep_auto_disabled():
         assert settings.get("InpEnableAutoTrade") == "false", path
         assert settings.get("InpSignalOnly") == "true", path
         assert settings.get("InpDemoOnly") == "true", path
+        assert settings.get("InpLiveTradingConfirmation") == "", path
         assert settings.get("InpRequireNewsFilter") == "true", path
         assert settings.get("InpAIModelVersion") == "", path
         assert settings.get("InpAIModelExpiryUtc") == "0", path
@@ -114,11 +115,31 @@ def test_shared_python_mql_defaults_match():
         "InpPartialTp": config.partial_tp,
     }
     source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
+    assert config.live_trading_confirmation == ""
+    assert 'input string InpLiveTradingConfirmation = "";' in source
     for name, value in mapping.items():
         literal = str(value).lower()
         assert re.search(rf"input \w+ {name} = {re.escape(literal)};", source)
         for path in (ROOT / "mt5/Presets").glob("*.set"):
             assert f"{name}={literal}" in path.read_text()
+
+
+def test_ea_blocks_invalid_live_settings_and_non_demo_auto_before_signalling():
+    source = (ROOT / "mt5/Experts/Aurum_Expert_AI_XAUUSD.mq5").read_text()
+    init = source.split("int OnInit()", 1)[1].split("string SignalReasons(", 1)[0]
+    validation = init.split("AurumExecutionSettingsBlock(", 1)[1].split(");", 1)[0]
+    assert "InpDemoOnly" in validation and "InpLiveTradingConfirmation" in validation
+    assert init.index("return INIT_PARAMETERS_INCORRECT;", init.index(validation)) < init.index(
+        "EventSetTimer("
+    )
+
+    tick = source.split("void OnTick()", 1)[1]
+    non_demo = tick.split("if(!InpSignalOnly && !AurumDemoAccount())", 1)[1]
+    assert (
+        non_demo.index('"WAIT | EXECUTION_DEMO_REQUIRED"')
+        < non_demo.index("return;")
+        < non_demo.index("Indicators.ReadLatest(")
+    )
 
 
 def test_strategy_settings_match_ea_defaults_in_both_presets():

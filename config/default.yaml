@@ -6,6 +6,7 @@ confirmation_timeframes: [H1, H4]
 signal_only: true
 auto_trade: false
 demo_only: true
+# Reserved for a future release. The current build rejects every nonempty value.
 live_trading_confirmation: ""
 require_leverage_2000: true
 require_ai: false

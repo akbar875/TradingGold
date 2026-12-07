@@ -157,6 +157,48 @@ memerlukan verifikasi native.
 [Referensi filling dan execution mode MT5](https://www.mql5.com/en/docs/constants/environment_state/marketinfoconstants) ·
 [Referensi transaksi MT5](https://www.mql5.com/en/docs/event_handlers/ontradetransaction)
 
+## Safeguards live dan manual review AU-033
+
+EA fase A hanya dapat mengeksekusi pada akun demo yang terhubung dan mengizinkan
+trading otomatis. `InpSignalOnly=true`, `InpEnableAutoTrade=false` dan
+`InpDemoOnly=true` tetap default. Field `InpLiveTradingConfirmation` di EA
+serta `live_trading_confirmation` di YAML disediakan untuk kontrak konfigurasi.
+Keduanya harus kosong. Pada EA, `InpDemoOnly=false` atau konfirmasi nonkosong
+menolak inisialisasi dengan `EXECUTION_LIVE_DISABLED`. Nilai konfirmasi tidak
+ditulis ke jurnal. Python dan dashboard tetap read-only.
+
+Baris atas chart menampilkan tipe akun, `LIVE: DISABLED`, dan status order.
+Signal-only masih dapat menampilkan sinyal analitis pada akun real. Bila
+demo-auto dipilih pada akun selain demo, EA menampilkan
+`WAIT | EXECUTION_DEMO_REQUIRED` sebelum evaluasi sinyal. Label
+`DEMO AUTO | ENTRY GATES APPLY` berarti tipe akun dan izin cocok. Gate news,
+AI, risiko, dan broker tetap harus lolos pada tick eksekusi.
+
+`InpEmergencyKillSwitch=true` memblokir entry baru dan mutasi posisi EA.
+Jika gate aktif ketika entry sudah direservasi tetapi belum dikirim, jalur
+submit mencatat pembatalan. Reservasi yang dibatalkan tetap tercatat setelah
+restart. Rekonsiliasi tetap dapat membaca hasil broker dan SL/TP server-side
+yang sudah terpasang tetap berlaku.
+
+### Gate review manual
+
+Pemilik repo mencatat keputusan review pada issue atau PR release sebelum
+perubahan yang memberi izin live dipertimbangkan. Catatan memuat reviewer,
+tanggal, commit/build yang diperiksa, rujukan bukti, keputusan, dan alasan.
+Identifikasi lingkungan broker secara termasking bila relevan.
+
+- Periksa compile dari source rilis, regresi safety dan nol submit pada akun
+  non-demo sintetis, termasuk kill switch sebelum dan setelah reservasi.
+- Review bukti forward demo untuk fill, reject, SL/TP server-side, stop-entry,
+  restart, serta rekonsiliasi, menggunakan [checklist demo](DEMO_FORWARD_TEST.md).
+- Catat temuan terbuka dan keputusan pemilik atas setiap gate. Bukti yang
+  hilang, hasil gagal, atau perubahan pada build atau guard yang direview
+  mengharuskan review ulang sebelum izin live dipertimbangkan.
+
+Build fase A mempertahankan blokir akun real pada setiap hasil review. Setiap
+perubahan kebijakan runtime memerlukan perubahan source yang direview melalui
+release tersendiri.
+
 ## Manajemen posisi AU-015
 
 - Mutasi hanya berjalan pada tick dalam mode demo-auto dengan akun demo aktual,
