@@ -699,6 +699,21 @@ Status di bawah berlaku untuk paket sumber `0.3.0rc1` dan properti EA `3.00`.
 
 Lihat [runbook kandidat](RELEASE_HANDOFF.md) dan [matriks CI PR #63](https://github.com/akbar875/TradingGold/pull/63/checks).
 
+## AU-033 — safeguards live dan manual review
+
+Tanggal 7 Desember 2026, Windows, fixture C++ dan compiler MetaEditor. Source
+dan acceptance tercatat di [PR #64](https://github.com/akbar875/TradingGold/pull/64).
+
+| Skenario | Status | Bukti |
+| --- | --- | --- |
+| Regresi terfokus | **PASS** | 18 tes melalui `pytest -q tests/test_safety.py tests/test_mql5_execution.py tests/test_risk.py`. Fixture menolak konfigurasi live, memeriksa banner untuk demo/real/contest/tester/unknown/offline, dan memverifikasi nol submit saat kill switch aktif, termasuk pembatalan setelah reservasi dan deduplikasi setelah restart. |
+| Compile MetaEditor | **PASS** | Runner menghasilkan log baru berisi 0 errors dan 0 warnings serta EX5 baru 220.382 byte di `reports/mql5/61b0003ea4754235bd371445021ad9ba/MQL5/Experts/`. |
+| Chart interaktif, Strategy Tester, dan broker demo | **NOT RUN** | Verifikasi menggunakan fixture offline dan compiler tanpa membuka sesi terminal/broker. |
+
+Pengujian tidak mengirim order real. Konfirmasi live ditolak pada build ini.
+Lihat [gate review manual](RISK_MANAGEMENT.md#gate-review-manual) untuk syarat
+bukti yang dipertimbangkan pada release mendatang.
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,

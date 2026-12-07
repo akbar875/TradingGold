@@ -17,6 +17,7 @@ input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
 input bool InpDemoOnly = true;
 input bool InpDashboardSnapshot = false; // Publish a local read-only monitoring snapshot.
+input string InpLiveTradingConfirmation = ""; // Reserved. This build rejects all nonempty values.
 input bool InpRequireLeverage2000 = true;
 input bool InpRequireAI = false;
 input string InpAIModelVersion = "";     // Registry model version (lowercase SHA-256)
@@ -124,10 +125,12 @@ int OnInit()
       Print("AUDIT_SETTINGS_INVALID");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(InpSignalOnly==InpEnableAutoTrade || !InpDemoOnly || InpExecutionDeviationPoints<0 ||
-      (InpProvisionDemoExecutionState && !InpSignalOnly))
+   const string execution_block=AurumExecutionSettingsBlock(InpSignalOnly,InpEnableAutoTrade,InpDemoOnly,
+                                                           InpLiveTradingConfirmation,InpExecutionDeviationPoints,
+                                                           InpProvisionDemoExecutionState);
+   if(execution_block!="")
      {
-      Print("EXECUTION_SETTINGS_INVALID: pilih signal-only atau demo-auto.");
+      Print(execution_block);
       return INIT_PARAMETERS_INCORRECT;
      }
    if(InpTesterReplaySha256!="")
@@ -258,7 +261,7 @@ int OnInit()
       Print("EXECUTION_TIMER_UNAVAILABLE");
       return INIT_FAILED;
      }
-   Comment("Aurum v3 foundation\n",InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
+   Comment(ChartHeader(),InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
    if(InpDashboardSnapshot && !MQLInfoInteger(MQL_TESTER))
      {
       DashboardSnapshot.Open();
@@ -424,8 +427,7 @@ void RecordTesterReplay(const AurumAIReading &ai,const string action,const Aurum
 
 string SignalReasons(const string action,const AurumSignalResult &result)
   {
-   const string mode=InpSignalOnly ? "SIGNAL ONLY" : "DEMO AUTO";
-   string text=action+" | "+mode;
+   string text=action;
    if(result.reason_count>0)
       text+=" | "+result.reasons[0];
    if(result.reason_count>1)
@@ -588,7 +590,9 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
   {
    if(candidate.signal==0)
       return "";
-   if(!AurumDemoTradingAllowed() || InpEmergencyKillSwitch)
+   if(InpEmergencyKillSwitch)
+      return "KILL_SWITCH";
+   if(!AurumDemoTradingAllowed())
       return "EXECUTION_TRADE_DISABLED";
 
    AurumIndicatorSnapshot snapshot;
@@ -660,7 +664,7 @@ string TryDemoEntry(const int journal,const string account,const string scope,co
       return "EXECUTION_STATE_UNAVAILABLE";
    RecordEntryAudit(account,candidate,"EXECUTION_RESERVED","PENDING");
    // A crash here leaves a durable reservation. Unknown outcomes always block further sends.
-   string final_block=AurumExecutionExposure(_Symbol,candidate.magic,false);
+   string final_block=InpEmergencyKillSwitch ? "KILL_SWITCH" : AurumExecutionExposure(_Symbol,candidate.magic,false);
    datetime market_time=0;
    if(final_block=="")
      {
@@ -957,7 +961,8 @@ void CheckDemoTick(const string scope,const AurumSignalResult &signal,const bool
 
 string ChartHeader()
   {
-   return StringFormat("Aurum v3 foundation\nSymbol: %s | Leverage aktual: 1:%I64d\n",
+   return StringFormat("Aurum v3 foundation\n%s\nSymbol: %s | Leverage aktual: 1:%I64d\n",
+                       AurumExecutionPanelStatus(InpSignalOnly,InpEmergencyKillSwitch),
                        _Symbol,AccountInfoInteger(ACCOUNT_LEVERAGE));
   }
 
@@ -1161,6 +1166,14 @@ void OnTick()
                           InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED",empty,"");
       Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
       PublishDashboardWait(InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED");
+      return;
+     }
+   if(!InpSignalOnly && !AurumDemoAccount())
+     {
+      AurumSignalResult empty;
+      ZeroMemory(empty);
+      RecordAuditDecision(scope,iTime(_Symbol,PERIOD_M15,0),0,"WAIT","EXECUTION_DEMO_REQUIRED",empty,"");
+      Comment(header,"WAIT | EXECUTION_DEMO_REQUIRED");
       return;
      }
 

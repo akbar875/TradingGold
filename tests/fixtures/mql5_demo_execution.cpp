@@ -708,7 +708,48 @@ void PartialRejectionConsumesOneAttempt() {
 }
 
 #ifndef AURUM_ENTRY_FLOW_FIXTURE
+void LiveSafeguards() {
+    assert(AurumExecutionSettingsBlock(true, false, true, "", 0, false).empty());
+    assert(AurumExecutionSettingsBlock(false, true, true, "", 0, false).empty());
+    assert(AurumExecutionSettingsBlock(false, true, false, "", 0, false) == "EXECUTION_LIVE_DISABLED");
+    assert(AurumExecutionSettingsBlock(true, false, true, "ENABLE", 0, false) == "EXECUTION_LIVE_DISABLED");
+    assert(AurumExecutionSettingsBlock(true, false, true, " ", 0, false) == "EXECUTION_LIVE_DISABLED");
+    assert(AurumExecutionSettingsBlock(true, true, true, "", 0, false) == "EXECUTION_SETTINGS_INVALID");
+    assert(AurumExecutionSettingsBlock(false, true, true, "", 0, true) == "EXECUTION_SETTINGS_INVALID");
+
+    demo = DemoFixture{};
+    assert(AurumExecutionPanelStatus(true, false) ==
+           "ACCOUNT: DEMO | LIVE: DISABLED | ORDERS: OFF | SIGNAL ONLY");
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: DEMO | LIVE: DISABLED | ORDERS: DEMO AUTO | ENTRY GATES APPLY");
+    assert(AurumExecutionPanelStatus(false, true) ==
+           "ACCOUNT: DEMO | LIVE: DISABLED | ORDERS: BLOCKED | KILL_SWITCH");
+    demo.allowed = false;
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: DEMO | LIVE: DISABLED | ORDERS: BLOCKED | EXECUTION_TRADE_DISABLED");
+    demo.allowed = true;
+    demo.account_mode = ACCOUNT_TRADE_MODE_REAL;
+    assert(AurumExecutionPanelStatus(true, false) ==
+           "ACCOUNT: REAL | LIVE: DISABLED | ORDERS: OFF | SIGNAL ONLY");
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: REAL | LIVE: DISABLED | ORDERS: BLOCKED | EXECUTION_DEMO_REQUIRED");
+    demo.account_mode = ACCOUNT_TRADE_MODE_CONTEST;
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: CONTEST | LIVE: DISABLED | ORDERS: BLOCKED | EXECUTION_DEMO_REQUIRED");
+    demo.account_mode = -1;
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: UNKNOWN | LIVE: DISABLED | ORDERS: BLOCKED | EXECUTION_DEMO_REQUIRED");
+    demo.connected = false;
+    assert(AurumExecutionPanelStatus(false, false) ==
+           "ACCOUNT: OFFLINE | LIVE: DISABLED | ORDERS: BLOCKED | EXECUTION_DEMO_REQUIRED");
+    demo.tester = true;
+    assert(AurumExecutionPanelStatus(true, false) ==
+           "ACCOUNT: TESTER | LIVE: DISABLED | ORDERS: OFF | SIGNAL ONLY");
+    assert(demo.checks == 0 && demo.submissions == 0);
+}
+
 int main() {
+    LiveSafeguards();
     RequestAndDemoPermissions();
     JournalRestartAndLateFill();
     RetryAndCorruption();

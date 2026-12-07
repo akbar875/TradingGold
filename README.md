@@ -22,6 +22,8 @@ Python dan dashboard tetap read-only terhadap broker.
 Guard entry memeriksa sesi simbol broker, rollover, spread/ATR, dan kalender
 USD high-impact. News dan AI yang diwajibkan memblokir entry saat statusnya
 belum valid.
+Chart menampilkan tipe akun, status order, dan `LIVE: DISABLED`.
+Lihat [safeguards dan gate review](docs/RISK_MANAGEMENT.md#safeguards-live-dan-manual-review-au-033).
 Lihat [aturan strategi](docs/STRATEGY_RULES.md) dan
 [kontrak eksekusi demo](docs/RISK_MANAGEMENT.md#eksekusi-demo-au-014) serta
 [manajemen posisi](docs/RISK_MANAGEMENT.md#manajemen-posisi-au-015) serta

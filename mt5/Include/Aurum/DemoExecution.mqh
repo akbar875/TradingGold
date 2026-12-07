@@ -7,6 +7,16 @@
 #include <Aurum/Signals.mqh>
 #include <Aurum/PositionActions.mqh>
 
+string AurumExecutionSettingsBlock(const bool signal_only,const bool auto_trade,const bool demo_only,
+                                   const string live_confirmation,const int deviation,const bool provision)
+  {
+   if(!demo_only || live_confirmation!="")
+      return "EXECUTION_LIVE_DISABLED";
+   if(signal_only==auto_trade || deviation<0 || (provision && !signal_only))
+      return "EXECUTION_SETTINGS_INVALID";
+   return "";
+  }
+
 bool AurumDemoAccount()
   {
    ResetLastError();
@@ -20,6 +30,37 @@ bool AurumDemoTradingAllowed()
    return AurumDemoAccount() && TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) &&
           MQLInfoInteger(MQL_TRADE_ALLOWED) && AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) &&
           AccountInfoInteger(ACCOUNT_TRADE_EXPERT);
+  }
+
+string AurumExecutionPanelStatus(const bool signal_only,const bool kill_switch)
+  {
+   string account="UNKNOWN";
+   if(MQLInfoInteger(MQL_TESTER))
+      account="TESTER";
+   else if(!TerminalInfoInteger(TERMINAL_CONNECTED))
+      account="OFFLINE";
+   else
+     {
+      ResetLastError();
+      const long mode=AccountInfoInteger(ACCOUNT_TRADE_MODE);
+      if(GetLastError()==0)
+        {
+         if(mode==ACCOUNT_TRADE_MODE_DEMO)
+            account="DEMO";
+         else if(mode==ACCOUNT_TRADE_MODE_REAL)
+            account="REAL";
+         else if(mode==ACCOUNT_TRADE_MODE_CONTEST)
+            account="CONTEST";
+        }
+     }
+   string status="BLOCKED | EXECUTION_DEMO_REQUIRED";
+   if(kill_switch)
+      status="BLOCKED | KILL_SWITCH";
+   else if(signal_only)
+      status="OFF | SIGNAL ONLY";
+   else if(account=="DEMO")
+      status=AurumDemoTradingAllowed() ? "DEMO AUTO | ENTRY GATES APPLY" : "BLOCKED | EXECUTION_TRADE_DISABLED";
+   return "ACCOUNT: "+account+" | LIVE: DISABLED | ORDERS: "+status;
   }
 
 string AurumExecutionAccount()

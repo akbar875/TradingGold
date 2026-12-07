@@ -222,6 +222,7 @@ void CheckPostReservationRejections() {
         {"BRIDGE_STALE", [] { entry.ai_status = "BRIDGE_STALE"; }},
         {"DAILY_LOSS_LIMIT", [] { demo.equity = 980; }},
         {"EXECUTION_BUDGET_CHANGED", [] { demo.free_margin = 1; }},
+        {"KILL_SWITCH", [] { InpEmergencyKillSwitch = true; }},
     }) {
         EntryFlow flow;
         flow.EnableDemo();
@@ -231,6 +232,7 @@ void CheckPostReservationRejections() {
             assert(entry.daily.locked && entry.risk_reads == 2);
 
         // Read the persisted cancellation again after clearing the chart's volatile state.
+        InpEmergencyKillSwitch = false;
         flow.ResetChart();
         flow.ExpectBlock("EXECUTION_DUPLICATE_SIGNAL", 1);
     }
@@ -238,6 +240,13 @@ void CheckPostReservationRejections() {
 
 int main() {
     CheckAutoOffAndRestart();
+    {
+        EntryFlow flow;
+        flow.EnableDemo();
+        InpEmergencyKillSwitch = true;
+        CheckDemoTick(flow.scope, flow.eligible, true);
+        assert(demo.checks == 0 && demo.submissions == 0 && LastSubmittedSignal.empty());
+    }
     CheckEntryRejections();
     CheckPostReservationRejections();
 }

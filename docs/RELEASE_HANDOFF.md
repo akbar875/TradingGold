@@ -56,7 +56,7 @@ pengujian akun secara lokal dengan masking sesuai runbook.
 | R2 · Signal-only | Default, gate, dan nol submit tercakup regresi offline. Observasi chart dan nol order pada feed demo `NOT RUN`. |
 | R3 · Demo auto | Compile sumber kandidat tercatat `PASS` dengan log dan EX5 baru pada [laporan AU-032](TEST_REPORT.md#au-032--handoff-kandidat-fondasi). Fill, stop broker dan recovery pada sesi demo `NOT RUN`. |
 | R4 · ML dan riset | Walk-forward, backtest biaya, bridge dan replay memiliki bukti offline atau fixture native. Evaluasi dengan histori broker dan replay end-to-end Strategy Tester `NOT RUN`. AU-026 masih `IN_PROGRESS`. |
-| R5 · Handoff | Cocokkan manifest, checksum, dua build independen, smoke test dari ekstraksi dan laporan suite. Semua 25 P0 tercatat selesai pada [backlog](ISSUES_BACKLOG.md), dengan batas bukti per issue. AU-033 masih `OPEN`. Live tetap OFF. |
+| R5 · Handoff | Cocokkan manifest, checksum, dua build independen, smoke test dari ekstraksi dan laporan suite. Semua 25 P0 tercatat selesai pada [backlog](ISSUES_BACKLOG.md), dengan batas bukti per issue. AU-033 menerapkan safeguard fase A dan [gate manual review](RISK_MANAGEMENT.md#gate-review-manual). Live tetap OFF. |
 
 Gunakan [gate PRD](../PRD_AURUM_EXPERT_AI_MT5_V3.md#195-release-gates) untuk
 review lanjutan. Catat kegagalan sebagai `FAIL` dan tes yang belum dijalankan
