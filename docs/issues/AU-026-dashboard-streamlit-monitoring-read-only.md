@@ -5,7 +5,7 @@
 - Epic / label: area:dashboard, priority:P1, type:feature
 - Dependencies: AU-022, AU-023
 - Publication: [GitHub #26](https://github.com/akbar875/TradingGold/issues/26)
-- PR/commit: lihat branch `codex/au-026-read-only-dashboard` dan [laporan pengujian](../TEST_REPORT.md#au-026--dashboard-monitoring-read-only).
+- PR/commit: [commit integrasi](https://github.com/akbar875/TradingGold/commit/dbbb9cb) dan [laporan pengujian](../TEST_REPORT.md#au-026--dashboard-monitoring-read-only).
 
 ## Latar belakang
 
@@ -16,8 +16,8 @@ Pengguna dapat membaca sinyal/risk/status dengan jelas.
 Kartu keputusan final EA, reason codes, gate keselamatan, konfigurasi Python,
 metrik backtest, jurnal trade simulasi, kurva ekuitas dan drawdown. Snapshot
 opsional EA memakai file Common Files dengan identitas akun termasking.
-Jurnal operasional terstruktur merupakan scope AU-027. Lihat
-[panduan dashboard](../DASHBOARD_GUIDE.md).
+Lihat [panduan dashboard](../DASHBOARD_GUIDE.md) dan
+[jurnal operasional AU-027](../AUDIT_JOURNAL.md).
 
 ## Tasks
 
@@ -25,7 +25,7 @@ Jurnal operasional terstruktur merupakan scope AU-027. Lihat
 - [x] Implementasikan scope di atas dengan reason code dan fail-closed path.
 - [x] Tambahkan kasus positif, negatif, dan regresi yang relevan.
 - [x] Perbarui dokumentasi, konfigurasi, serta bukti pengujian.
-- [ ] Review acceptance dan tautkan PR/commit sebelum menandai DONE.
+- [x] Review acceptance dan tautkan commit integrasi.
 
 ## Acceptance criteria
 

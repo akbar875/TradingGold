@@ -72,6 +72,7 @@ backtest pengguna. File yang hilang atau rusak menghasilkan
 `NO VALIDATED BACKTEST`.
 
 Jurnal di tab riset berisi trade simulasi. Jurnal operasional terstruktur,
-audit events, dan alert tercakup di AU-027. Dashboard saat ini menampilkan
+audit events, dan alert tersedia melalui [jurnal AU-027](AUDIT_JOURNAL.md).
+Dashboard saat ini menampilkan
 status gate posisi, tanpa daftar posisi broker atau tombol eksekusi. QA dengan
 akun demo memerlukan terminal dan data broker yang berizin.

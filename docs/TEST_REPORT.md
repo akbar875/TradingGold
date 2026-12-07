@@ -580,6 +580,12 @@ Percobaan awal mengalami satu timeout subprocess PowerShell pada fixture log
 compiler sintetis (`embedded-text`). Kasus itu lulus saat suite diulang.
 Ke-25 tes monitoring juga lulus setelah skala UTC eksplisit ditambahkan ke kurva.
 
+Setelah integrasi dengan `main` (commit `dbbb9cb`), keempat job CI Windows/Ubuntu
+pada Python 3.11/3.12 lulus. Kompilasi ulang menghasilkan log MetaEditor
+dengan 0 errors, 0 warnings dan EX5 baru pada run
+`eaa26e7afe1f4cd49d4c3dfa01560cea`.
+[CI integrasi AU-026](https://github.com/akbar875/TradingGold/actions/runs/47744097460).
+
 ## AU-027 — jurnal audit lokal
 
 [PR #58](https://github.com/akbar875/TradingGold/pull/58). Pada Windows dengan
