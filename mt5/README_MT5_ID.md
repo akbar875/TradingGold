@@ -1,5 +1,8 @@
 # Panduan MT5 Aurum v3
 
+Lihat [handoff kandidat fondasi](../docs/RELEASE_HANDOFF.md) untuk
+memverifikasi arsip sumber sebelum mengikuti instalasi MT5.
+
 Gunakan [panduan instalasi dan verifikasi chart demo](../docs/INSTALL_WINDOWS_MT5.md)
 untuk compile, memilih simbol broker, dan memuat preset. Untuk masalah setup,
 izin terminal, atau keputusan `WAIT`, lihat [FAQ](../docs/TROUBLESHOOTING.md).

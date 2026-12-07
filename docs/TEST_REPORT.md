@@ -657,6 +657,23 @@ backlog, dan dokumentasi infra. [PR #62](https://github.com/akbar875/TradingGold
 Seed yang sudah terbit dilewati saat rekonsiliasi, termasuk 33 issue GitHub
 yang belum memiliki label. Label opsional hanya diterapkan pada issue baru.
 
+## AU-032 — handoff kandidat fondasi
+
+[PR #63](https://github.com/akbar875/TradingGold/pull/63), implementasi
+`9d79092`. Verifikasi dilakukan pada Windows dan Python 3.12.14.
+Status di bawah berlaku untuk paket sumber `0.3.0rc1` dan properti EA `3.00`.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Reproduksibilitas dan integritas | **PASS**. Dua build terpisah dari `9d79092` menghasilkan ZIP identik, SHA-256 `160d6047dc664a20712ff0245d8cdab345f05110f2c448f8992c043963e12482`. Verifier lulus dan 157 hash manifest cocok dengan hasil ekstraksi, termasuk enam baseline. CI membangun ulang arsip untuk SHA run, dengan checksum yang berbeda saat commit berubah. |
+| Kontrak arsip dan safety | **PASS**, 12 tes terfokus. Mencakup runtime privat yang ditanam sebagai fixture, perubahan working tree dan konversi Git lokal, versi/baseline invalid, file wajib hilang, penolakan overwrite, ZIP rusak, dan preset non-eksekusi. |
+| Setup dan suite offline dari ekstraksi | **PASS**, venv bersih melalui `scripts/setup_windows.ps1`. `scripts/test_offline.ps1` menghasilkan JUnit dengan 416 tes, tanpa gagal, error, atau skip, dan laporan coverage di `reports/au032-9d79092/extracted/reports/`. |
+| Tautan dokumentasi | **PASS**. Tautan dan anchor lokal diperiksa pada handoff, README, changelog, dan README MT5. |
+| Compile dari arsip | **PASS**. MetaEditor build 6368 menghasilkan EX5 baru 218.020 byte dan log 0 errors, 0 warnings dari sumber hasil ekstraksi. Run `4075056a8834428aae4ded83471c89f6` di `reports/au032-9d79092/extracted/reports/mql5/`. |
+| Broker demo, Strategy Tester, histori broker | **NOT RUN**. Verifikasi handoff memakai ekstraksi bersih, fixture, dan MetaEditor tanpa menjalankan sesi broker. |
+
+Lihat [runbook kandidat](RELEASE_HANDOFF.md) dan [matriks CI PR #63](https://github.com/akbar875/TradingGold/pull/63/checks).
+
 ## Verifikasi manual yang masih dibutuhkan
 
 - Pasang EA pada chart demo dan verifikasi default signal-only, keputusan panel,

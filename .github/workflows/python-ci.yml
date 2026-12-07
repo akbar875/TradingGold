@@ -38,3 +38,21 @@ jobs:
           path: |
             reports/pytest.xml
             reports/coverage.xml
+      - name: Build and verify the source installation archive
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: pwsh
+        run: |
+          $archive = 'reports/aurum-source.zip'
+          python scripts/release_bundle.py build --ref HEAD --archive $archive
+          python scripts/release_bundle.py verify --ref HEAD --archive $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  aurum-source.zip" | Set-Content "$archive.sha256" -Encoding ascii
+      - name: Upload the verified source archive
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurum-source-${{ github.sha }}
+          path: |
+            reports/aurum-source.zip
+            reports/aurum-source.zip.sha256
+          if-no-files-found: error

@@ -35,7 +35,7 @@
 | AU-029 | [Panduan Windows MT5, broker suffix, FAQ dan preset](issues/AU-029-panduan-windows-mt5-broker-suffix-faq-dan-preset.md) | P1 | docs | AU-022 | DONE (panduan, setup offline dan compile) |
 | AU-030 | [Laporan pengujian dan checklist demo forward test](issues/AU-030-laporan-pengujian-dan-checklist-demo-forward-test.md) | P1 | docs | AU-028, AU-029 | DONE (checker dan checklist; forward demo NOT RUN) |
 | AU-031 | [Issue templates, backlog dan publisher idempotent](issues/AU-031-issue-templates-backlog-dan-publisher-idempotent.md) | P0 | infra | AU-002 | DONE (publisher dan rekonsiliasi GitHub) |
-| AU-032 | [Release candidate, versioning dan handoff](issues/AU-032-release-candidate-versioning-dan-handoff.md) | P1 | docs | AU-030, AU-031 | OPEN |
+| AU-032 | [Release candidate, versioning dan handoff](issues/AU-032-release-candidate-versioning-dan-handoff.md) | P1 | docs | AU-030, AU-031 | DONE (handoff sumber; broker demo NOT RUN) |
 | AU-033 | [Skenario live safeguards dan manual review gate](issues/AU-033-skenario-live-safeguards-dan-manual-review-gate.md) | P1 | risk | AU-014 | OPEN |
 
 AU-001: audit selesai, kompilasi baseline tidak mungkin karena source tidak disertakan.
@@ -48,5 +48,4 @@ AU-006: kualitas data dan snapshot tertutup M15/H1/H4 lulus verifikasi offline d
 [PR #38](https://github.com/akbar875/TradingGold/pull/38).
 AU-007: snapshot indikator M15/H1 lulus fixture offline di
 [PR #39](https://github.com/akbar875/TradingGold/pull/39). MetaEditor dan terminal NOT RUN.
-AU-026/031 masih IN_PROGRESS.
-Issue lokal lainnya OPEN.
+AU-026 masih IN_PROGRESS. AU-033 masih OPEN.
