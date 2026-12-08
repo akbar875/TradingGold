@@ -561,6 +561,35 @@ prediksi, konfigurasi tidak aman, dan output yang bertabrakan dengan input.
 | Histori broker dan forward demo | **NOT RUN**, hasil AU-025 memakai fixture sintetis |
 | MetaEditor dan Strategy Tester | **NOT RUN**, AU-025 mengubah jalur riset Python |
 
+## AU-026 — dashboard monitoring read-only
+
+[PR #65](https://github.com/akbar875/TradingGold/pull/65) menambahkan
+publikasi snapshot EA opsional dan dashboard lokal untuk laporan AU-023.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Kontrak Python dan Streamlit AppTest | **PASS**, keadaan kosong, laporan CLI valid, dua grafik, masking, sumber tidak tersedia/rusak, TTL, gate news/AI, dan kontrol read-only |
+| Compile EA | **PASS**, run `47c4e17984324604ac56cc5e2a025579` menghasilkan log MetaEditor dengan 0 errors, 0 warnings dan EX5 baru |
+| Fixture native `AurumDashboardNative.mq5` | **PASS**, terminal portable offline menghasilkan `AU026_NATIVE_PASS`. File kedua menggantikan file pertama, login/server termasking, UTF-8 dan escaping utuh, file Common Files dibersihkan, dan snapshot native diterima validator Python |
+| QA visual browser lokal | **PASS**, keadaan offline, tabel strategi, dua kurva dengan sumbu waktu UTC, serta jurnal trade dari laporan sintetis |
+| Terminal demo dengan data broker | **NOT RUN**, verifikasi terminal memakai fixture sintetis dan akun broker tidak digunakan |
+
+Suite offline Windows **PASS**, 383 tes, Ruff, mypy, doctor offline, dan ambang
+coverage modul safety (config 98%, CLI 92%, data quality 99%, MT5 client 99%).
+Percobaan awal mengalami satu timeout subprocess PowerShell pada fixture log
+compiler sintetis (`embedded-text`). Kasus itu lulus saat suite diulang.
+Ke-25 tes monitoring juga lulus setelah skala UTC eksplisit ditambahkan ke kurva.
+
+Setelah integrasi dengan `main` (commit `dbbb9cb`), keempat job CI Windows/Ubuntu
+pada Python 3.11/3.12 lulus. Kompilasi ulang menghasilkan log MetaEditor
+dengan 0 errors, 0 warnings dan EX5 baru pada run
+`eaa26e7afe1f4cd49d4c3dfa01560cea`.
+[CI integrasi AU-026](https://github.com/akbar875/TradingGold/actions/runs/47744097460).
+
+Pada integrasi dengan AU-033, 34 tes terfokus lulus. MetaEditor menghasilkan
+EX5 baru dan log 0 errors, 0 warnings (run `ba1f662cd7e544f7bb3903483206289a`).
+[CI integrasi AU-026 dan AU-033](https://github.com/akbar875/TradingGold/actions/runs/47745840611).
+
 ## AU-027 — jurnal audit lokal
 
 [PR #58](https://github.com/akbar875/TradingGold/pull/58). Pada Windows dengan
@@ -698,4 +727,4 @@ bukti yang dipertimbangkan pada release mendatang.
   bahasa, news/session DST, lot/margin/stop/freeze, recovery dan ownership.
 - Jalankan [checklist demo forward](DEMO_FORWARD_TEST.md) pada akun demo, serta
   backtest OOS dengan sumber data dan biaya terdokumentasi.
-- Jalankan dashboard setelah memasang extras dan periksa empty/error states.
+- Jalankan monitoring dashboard dengan terminal demo.

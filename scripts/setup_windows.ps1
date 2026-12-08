@@ -12,7 +12,7 @@ try {
     & $Python -m venv .venv
     if ($LASTEXITCODE -ne 0) { throw "SETUP_VENV_FAILED: Periksa output venv, interpreter, serta izin folder repo dan TEMP." }
     $venvPython = '.\.venv\Scripts\python.exe'
-    & $venvPython -m pip install -e '.[dev,ml]'
+    & $venvPython -m pip install -e '.[dev,ml,dashboard]'
     if ($LASTEXITCODE -ne 0) { throw "SETUP_DEPENDENCIES_FAILED: Periksa output pip dan akses package index." }
     & $venvPython -m aurum.cli doctor --offline
     if ($LASTEXITCODE -ne 0) { throw "SETUP_OFFLINE_DOCTOR_FAILED: Periksa reason pada output doctor." }

@@ -10,11 +10,13 @@
 #include <Aurum/AccountRiskState.mqh>
 #include <Aurum/PositionManagement.mqh>
 #include <Aurum/MarketSafetyTerminal.mqh>
+#include <Aurum/DashboardSnapshot.mqh>
 #include <Aurum/AuditJournal.mqh>
 
 input bool InpSignalOnly = true;
 input bool InpEnableAutoTrade = false;
 input bool InpDemoOnly = true;
+input bool InpDashboardSnapshot = false; // Publish a local read-only monitoring snapshot.
 input string InpLiveTradingConfirmation = ""; // Reserved. This build rejects all nonempty values.
 input bool InpRequireLeverage2000 = true;
 input bool InpRequireAI = false;
@@ -89,6 +91,9 @@ AurumAccountRisk AccountRisk;
 AurumMarketSettings MarketSettings;
 AurumTerminalCalendar TerminalCalendar;
 AurumTesterReplay TesterReplay;
+AurumDashboardSnapshot DashboardSnapshot;
+bool DashboardDisconnected;
+string DashboardScope;
 datetime LastReplayDecision;
 bool ProvisionReady;
 string SetupClaimPath;
@@ -257,6 +262,11 @@ int OnInit()
       return INIT_FAILED;
      }
    Comment(ChartHeader(),InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
+   if(InpDashboardSnapshot && !MQLInfoInteger(MQL_TESTER))
+     {
+      DashboardSnapshot.Open();
+      PublishDashboardWait(InpEmergencyKillSwitch ? "KILL_SWITCH" : "WAITING_FOR_TICK");
+     }
    return INIT_SUCCEEDED;
   }
 
@@ -956,6 +966,160 @@ string ChartHeader()
                        _Symbol,AccountInfoInteger(ACCOUNT_LEVERAGE));
   }
 
+bool DashboardEnabled()
+  {
+   return InpDashboardSnapshot && !MQLInfoInteger(MQL_TESTER);
+  }
+
+string DashboardAccount(const bool connected)
+  {
+   string login="***",server="***",type="UNKNOWN";
+   long leverage=0;
+   if(connected)
+     {
+      login=AurumDashboardMask(IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)));
+      server=AurumDashboardMask(AccountInfoString(ACCOUNT_SERVER));
+      leverage=AccountInfoInteger(ACCOUNT_LEVERAGE);
+      switch((ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE))
+        {
+         case ACCOUNT_TRADE_MODE_DEMO: type="DEMO"; break;
+         case ACCOUNT_TRADE_MODE_CONTEST: type="CONTEST"; break;
+         case ACCOUNT_TRADE_MODE_REAL: type="REAL"; break;
+        }
+     }
+   return StringFormat("{\"login\":\"%s\",\"server\":\"%s\",\"type\":\"%s\",\"leverage\":%I64d}",
+                       login,server,type,leverage);
+  }
+
+string DashboardHeader(const bool connected)
+  {
+   return "\"symbol\":"+AurumDashboardText(_Symbol)+",\"timeframe\":\"M15\",\"connected\":"+
+          AurumDashboardBool(connected)+",\"account\":"+DashboardAccount(connected)+
+          ",\"mode\":\""+(InpSignalOnly ? "SIGNAL_ONLY" : "DEMO_AUTO")+"\"";
+  }
+
+string DashboardSafety(const string news,const string spread,const string session,const string risk)
+  {
+   return "\"safety\":{\"kill_switch\":"+AurumDashboardBool(InpEmergencyKillSwitch)+
+          ",\"news_required\":"+AurumDashboardBool(InpRequireNewsFilter)+
+          ",\"news\":\""+news+"\",\"spread\":\""+spread+"\",\"session\":\""+session+
+          "\",\"risk\":"+risk+"}";
+  }
+
+string DashboardAI(const string status,const string prediction="null")
+  {
+   return "\"ai\":{\"required\":"+AurumDashboardBool(InpRequireAI)+
+          ",\"status\":\""+status+"\",\"prediction\":"+prediction+"}";
+  }
+
+void PublishDashboardWait(const string reason)
+  {
+   if(!DashboardEnabled())
+      return;
+   const bool connected=(bool)TerminalInfoInteger(TERMINAL_CONNECTED);
+   DashboardDisconnected=!connected;
+   DashboardScope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
+   DashboardSnapshot.Publish((long)TimeGMT(),DashboardScope+reason+AurumDashboardBool(connected),
+                             DashboardHeader(connected)+
+                             ",\"action\":\"WAIT\",\"reasons\":["+AurumDashboardText(reason)+
+                             "],\"decision_utc\":null,\"expiry_utc\":null,\"plan\":null,\"market\":null,"+
+                             DashboardAI("ML_NOT_EVALUATED")+","+
+                             DashboardSafety(InpRequireNewsFilter ? "UNKNOWN" : "NOT_REQUIRED",
+                                             "UNKNOWN","UNKNOWN","null"));
+  }
+
+string DashboardPlan(const AurumTradePlan &plan,const AurumPositionSize &size)
+  {
+   return "{\"entry\":"+AurumDashboardNumber(plan.entry)+",\"zone_low\":"+
+          AurumDashboardNumber(plan.zone_low)+",\"zone_high\":"+AurumDashboardNumber(plan.zone_high)+
+          ",\"sl\":"+AurumDashboardNumber(plan.stop_loss)+",\"tp\":"+AurumDashboardNumber(plan.take_profit)+
+          ",\"rr\":"+AurumDashboardNumber(plan.net_rr)+",\"lots\":"+AurumDashboardNumber(size.volume)+
+          ",\"risk\":"+AurumDashboardNumber(size.estimated_loss)+",\"margin\":"+
+          AurumDashboardNumber(size.estimated_margin)+"}";
+  }
+
+string DashboardMarket(const AurumIndicatorSnapshot &snapshot,const AurumRegimeResult &regime,
+                       const AurumSignalResult &signal,const AurumSetupResult &setup)
+  {
+   return "{\"regime\":\""+EnumToString(regime.regime)+"\",\"direction\":\""+EnumToString(regime.direction)+
+          "\",\"setup\":\""+EnumToString(setup.kind)+"\",\"setup_status\":\""+EnumToString(setup.reason)+
+          "\",\"score\":"+IntegerToString(signal.technical_score)+",\"frames\":{\"M15\":{\"ema_fast\":"+
+          AurumDashboardNumber(snapshot.ema_m15_fast)+",\"ema_slow\":"+AurumDashboardNumber(snapshot.ema_m15_slow)+
+          ",\"rsi\":"+AurumDashboardNumber(snapshot.rsi)+",\"macd\":"+AurumDashboardNumber(snapshot.macd_main)+
+          ",\"adx\":"+AurumDashboardNumber(snapshot.adx)+",\"atr\":"+AurumDashboardNumber(snapshot.atr)+
+          ",\"spread\":"+AurumDashboardNumber(snapshot.spread_price)+"},\"H1\":{\"ema_fast\":"+
+          AurumDashboardNumber(snapshot.ema_h1_fast)+",\"ema_slow\":"+AurumDashboardNumber(snapshot.ema_h1_slow)+
+          "},\"H4\":{\"ema_fast\":"+AurumDashboardNumber(snapshot.ema_h4_fast)+
+          ",\"ema_slow\":"+AurumDashboardNumber(snapshot.ema_h4_slow)+"}}}";
+  }
+
+void PublishDashboardDecision(const string scope,const string action,const AurumSignalResult &signal,
+                              const AurumIndicatorSnapshot &snapshot,const MqlTick &quote,
+                              const AurumRegimeResult &regime,const AurumSetupResult &setup,
+                              const AurumMarketSafety &market,const AurumAccountRiskResult &risk,
+                              const AurumAIReading &ai,const AurumTradePlan &plan,const AurumPositionSize &size)
+  {
+   if(!DashboardEnabled())
+      return;
+   const long now=(long)TimeGMT();
+   long bar_utc,offset;
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED))
+     {
+      PublishDashboardWait("MT5_DISCONNECTED");
+      return;
+     }
+   if(scope=="" || scope!=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol) ||
+      !AurumSignalUtc((long)TimeTradeServer(),now,(long)quote.time,(long)snapshot.m15_open,
+                     (long)snapshot.decision_time,InpPlanMaxQuoteAgeSeconds,bar_utc,offset))
+     {
+      PublishDashboardWait("SNAPSHOT_CONTEXT_INVALID");
+      return;
+     }
+   const bool directional=action!="WAIT";
+   const long expiry=(long)PanelExpiry-offset;
+   if(directional && (expiry<=now || (ai.status=="BRIDGE_VALID" && ai.utc_offset!=offset)))
+     {
+      PublishDashboardWait("SNAPSHOT_EXPIRED");
+      return;
+     }
+   string reasons="[";
+   for(int i=0;i<signal.reason_count;++i)
+      reasons+=(i>0 ? "," : "")+AurumDashboardText(signal.reasons[i]);
+   if(!directional && signal.reason_count==0)
+      reasons+="\"NO_VALID_PLAN\"";
+   const string risk_text="{\"daily\":\""+EnumToString(risk.daily)+"\",\"history\":\""+EnumToString(risk.history)+
+                          "\",\"positions\":\""+EnumToString(risk.positions)+"\",\"entries\":\""+EnumToString(risk.entries)+
+                          "\",\"cooldown\":\""+EnumToString(risk.cooldown)+"\"}";
+   const string news=!InpRequireNewsFilter ? "NOT_REQUIRED" :
+                     market.news==AURUM_NEWS_CLEAR ? "CLEAR" :
+                     market.news==AURUM_NEWS_BLOCKED ? "BLOCKED" : "UNKNOWN";
+   const bool ai_fresh=ai.status=="BRIDGE_VALID" && ai.utc_offset==offset && ai.prediction.expiry_utc>now;
+   const string prediction=!ai_fresh ? "null" :
+                           "{\"action\":\""+ai.prediction.action+"\",\"p_buy\":"+AurumDashboardNumber(ai.prediction.p_buy)+
+                           ",\"p_sell\":"+AurumDashboardNumber(ai.prediction.p_sell)+
+                           ",\"p_wait\":"+AurumDashboardNumber(ai.prediction.p_wait)+
+                           ",\"model\":\""+InpAIModelVersion+"\",\"expiry_utc\":"+
+                           IntegerToString(ai.prediction.expiry_utc)+"}";
+   const string header=DashboardHeader(true);
+   if(scope!=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol))
+     {
+      PublishDashboardWait("SIGNAL_ACCOUNT_CHANGED");
+      return;
+     }
+   DashboardDisconnected=false;
+   DashboardScope=scope;
+   const string safety=DashboardSafety(news,market.spread_reason=="" ? "CLEAR" : market.spread_reason,
+                                       market.session_reason=="" ? "CLEAR" : market.session_reason,risk_text);
+   const string key=scope+action+reasons+IntegerToString(bar_utc)+IntegerToString(expiry)+ai.status+safety;
+   DashboardSnapshot.Publish(now,key,header+",\"action\":\""+action+"\",\"reasons\":"+reasons+
+                             "],\"decision_utc\":"+IntegerToString(bar_utc+900)+",\"expiry_utc\":"+
+                             (directional ? IntegerToString(expiry) : "null")+",\"plan\":"+
+                             (directional ? DashboardPlan(plan,size) : "null")+",\"market\":"+
+                             DashboardMarket(snapshot,regime,signal,setup)+","+
+                             DashboardAI(!ai_fresh && ai.status=="BRIDGE_VALID" ? "BRIDGE_STALE" : ai.status,prediction)+
+                             ","+safety);
+  }
+
 void ExpireChartSignal()
   {
    if(PanelExpiry<=0)
@@ -982,6 +1146,7 @@ void ExpireChartSignal()
          RecordAuditDecision(scope,PanelBar,PanelAuditBarUtc,"WAIT",reason,signal,
                              reason=="BRIDGE_STALE" ? reason : "");
       Comment(ChartHeader(),"WAIT | ",reason);
+      PublishDashboardWait(reason);
      }
   }
 
@@ -1000,6 +1165,7 @@ void OnTick()
       RecordAuditDecision(scope,iTime(_Symbol,PERIOD_M15,0),0,"WAIT",
                           InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED",empty,"");
       Comment(header,InpEmergencyKillSwitch ? "WAIT | KILL_SWITCH" : AurumFoundationStatus(InpSignalOnly));
+      PublishDashboardWait(InpEmergencyKillSwitch ? "KILL_SWITCH" : "MT5_DISCONNECTED");
       return;
      }
    if(!InpSignalOnly && !AurumDemoAccount())
@@ -1035,6 +1201,7 @@ void OnTick()
       ZeroMemory(signal);
       RecordAuditDecision(latest_scope,0,0,"WAIT","SIGNAL_ACCOUNT_CHANGED",signal,"");
       Comment(header,"WAIT | SIGNAL_ACCOUNT_CHANGED");
+      PublishDashboardWait("SIGNAL_ACCOUNT_CHANGED");
       return;
      }
    AurumMarketSafety market;
@@ -1054,6 +1221,7 @@ void OnTick()
                           signal.reason_count>0 ? signal.reasons[0] : "INDICATORS_NOT_READY",signal,ai.status);
       Comment(header,SignalReasons("WAIT",signal),"\n",SignalAIText(ai),regime_line,
               PositionStatus=="" ? "" : "\n"+PositionStatus);
+      PublishDashboardWait(EnumToString(status));
       return;
      }
    AurumTradePlan plan;
@@ -1075,6 +1243,7 @@ void OnTick()
       const string current_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
       RecordAuditDecision(current_scope,0,0,"WAIT","PLAN_CONTEXT_CHANGED",empty,"");
       Comment(header,"WAIT | PLAN_CONTEXT_CHANGED");
+      PublishDashboardWait("PLAN_CONTEXT_CHANGED");
       return;
      }
    ApplyEntryAI(ai,signal);
@@ -1134,6 +1303,8 @@ void OnTick()
            " | Spread: ",DoubleToString(snapshot.spread_price,8),
            " | Range: ",DoubleToString(snapshot.range_price,8));
    ExpireChartSignal();
+   if(action=="WAIT" || PanelExpiry>0)
+      PublishDashboardDecision(scope,action,signal,snapshot,quote,regime,setup,market,account_risk,ai,plan,size);
   }
 
 void OnTrade()
@@ -1163,6 +1334,17 @@ void OnTradeTransaction(const MqlTradeTransaction &transaction,const MqlTradeReq
 void OnTimer()
   {
    ExpireChartSignal();
+   if(DashboardEnabled())
+     {
+      const bool connected=(bool)TerminalInfoInteger(TERMINAL_CONNECTED);
+      if(!connected && !DashboardDisconnected)
+         PublishDashboardWait("MT5_DISCONNECTED");
+      else if(connected && DashboardDisconnected)
+         PublishDashboardWait("WAITING_FOR_TICK");
+      else if(connected && DashboardScope!=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),
+                                                           AccountInfoString(ACCOUNT_SERVER),_Symbol))
+         PublishDashboardWait("SIGNAL_ACCOUNT_CHANGED");
+     }
    const bool connected=TerminalInfoInteger(TERMINAL_CONNECTED);
    const string audit_scope=AurumSignalScope(AccountInfoInteger(ACCOUNT_LOGIN),AccountInfoString(ACCOUNT_SERVER),_Symbol);
    AurumAuditEvent heartbeat;
@@ -1198,5 +1380,6 @@ void OnDeinit(const int reason)
   {
    EventKillTimer();
    Indicators.Release();
+   DashboardSnapshot.Close();
    Comment("");
   }

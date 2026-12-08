@@ -29,7 +29,7 @@
 | AU-023 | [Backtest Python cost-aware dan trade journal](issues/AU-023-backtest-python-cost-aware-dan-trade-journal.md) | P0 | backtest | AU-011, AU-019 | DONE (offline) |
 | AU-024 | [MQL5 tester-compatible OOS signal replay](issues/AU-024-mql5-tester-compatible-oos-signal-replay.md) | P1 | backtest | AU-021, AU-023 | DONE (offline dan fixture native) |
 | AU-025 | [Benchmark ablation, robustness dan Monte Carlo](issues/AU-025-benchmark-ablation-robustness-dan-monte-carlo.md) | P1 | backtest | AU-023 | DONE (offline) |
-| AU-026 | [Dashboard Streamlit monitoring read-only](issues/AU-026-dashboard-streamlit-monitoring-read-only.md) | P1 | dashboard | AU-022, AU-023 | IN_PROGRESS |
+| AU-026 | [Dashboard Streamlit monitoring read-only](issues/AU-026-dashboard-streamlit-monitoring-read-only.md) | P1 | dashboard | AU-022, AU-023 | DONE (offline, fixture native, dan QA browser) |
 | AU-027 | [Audit logs, journal, telemetry dan alerts](issues/AU-027-audit-logs-journal-telemetry-dan-alerts.md) | P1 | infra | AU-022 | DONE (offline dan fixture native) |
 | AU-028 | [Comprehensive risk regression dan safety tests](issues/AU-028-comprehensive-risk-regression-dan-safety-tests.md) | P0 | risk | AU-014, AU-015, AU-021 | DONE (regresi offline dan compile MetaEditor) |
 | AU-029 | [Panduan Windows MT5, broker suffix, FAQ dan preset](issues/AU-029-panduan-windows-mt5-broker-suffix-faq-dan-preset.md) | P1 | docs | AU-022 | DONE (panduan, setup offline dan compile) |
@@ -48,4 +48,3 @@ AU-006: kualitas data dan snapshot tertutup M15/H1/H4 lulus verifikasi offline d
 [PR #38](https://github.com/akbar875/TradingGold/pull/38).
 AU-007: snapshot indikator M15/H1 lulus fixture offline di
 [PR #39](https://github.com/akbar875/TradingGold/pull/39). MetaEditor dan terminal NOT RUN.
-AU-026 masih IN_PROGRESS.
