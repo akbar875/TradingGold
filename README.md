@@ -85,6 +85,19 @@ snapshot EA opsional. Tab riset membaca laporan backtest lokal, menampilkan
 jurnal trade simulasi, perbandingan empat strategi, dan kurva ekuitas serta
 drawdown. Lihat [setup dashboard dan kontrak input](docs/DASHBOARD_GUIDE.md).
 
+## Demo web di Vercel
+
+Hubungkan proyek Vercel ke repo ini, gunakan root repo sebagai **Root
+Directory**, dan pilih `main` sebagai branch produksi. `vercel.json` memilih
+preset **Other**, melewati instalasi dependensi, dan menyalin
+`xauusd-trading-demo.html` ke `build/vercel/index.html`. Vercel menyajikan demo
+paper trading di `/`. Dashboard monitoring Streamlit dijalankan secara lokal
+sesuai panduan di atas.
+
+Jika URL branch `*-git-main-*.vercel.app` meminta login, buka deployment dengan
+akun yang punya akses ke proyek. Gunakan domain produksi untuk akses publik
+setelah memastikan deployment dari commit terbaru sudah dipromosikan.
+
 ## Struktur
 
 ```text
