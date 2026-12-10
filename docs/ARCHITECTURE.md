@@ -50,6 +50,12 @@ training serta timestamp horizon di luar vektor fitur.
 Jalur riset `train`/`evaluate` memuat manifest lokal, melatih Random Forest per
 fold, dan membandingkan empat baseline pada sampel evaluasi yang sama.
 
+Preview Vercel memiliki panel pemantauan XAU/USD yang read-only. Penjadwal
+memanggil fungsi refresh dengan otorisasi server. Fungsi menggabungkan candle
+M1 tertutup, kalender ekonomi AS, dan ringkasan AI, lalu menyimpan snapshot
+berumur pendek di Redis untuk dibaca oleh browser. Chart paper memakai
+data sintetis. Lihat [kontrak dan aktivasi](VERCEL_MARKET_BOT.md).
+
 ## Kontrak dan peta pengembangan
 
 | Modul | Kontrak / tanggung jawab | Status / issue |

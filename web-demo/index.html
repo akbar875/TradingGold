@@ -135,6 +135,13 @@
       <div class="top-actions"><span class="pill"><span class="dot"></span>PAPER ACCOUNT</span><button class="soft-button" id="pauseBtn" title="Pause or resume simulated prices">Pause</button><button class="soft-button" id="resetBtn" title="Reset demo account">Reset</button></div>
     </header>
     <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Trade Gold / US Dollar</h1><p class="subtitle">Practice XAU/USD trades with virtual funds and simulated market movements.</p></div><div class="session-note">100% simulated prices · No real-money orders</div></div>
+    <section class="scalp-signal" id="market-bot" aria-labelledby="market-bot-label" lang="id" data-decision="WAIT" style="margin:0 0 18px">
+      <span class="chart-caption" id="market-bot-label">Bot AI · Pemantauan XAU/USD</span>
+      <strong id="market-bot-decision" aria-live="polite">TUNGGU</strong>
+      <p class="hint" id="market-bot-reason">Memeriksa status data pasar dan berita.</p>
+      <p class="hint" id="market-bot-details" hidden></p>
+      <p class="hint" id="market-bot-news" hidden></p>
+    </section>
     <section class="metrics" aria-label="Account overview">
       <div class="metric"><div class="metric-label">ACCOUNT BALANCE</div><div class="metric-value" id="balance">$10,000.00</div><div class="metric-sub">USD · Paper funds</div></div>
       <div class="metric"><div class="metric-label">EQUITY</div><div class="metric-value" id="equity">$10,000.00</div><div class="metric-sub">Including open P/L</div></div>
@@ -179,6 +186,7 @@
     <footer class="footer"><span>Aurum Desk · Educational prototype · All quotes, fills, and results are simulated.</span><span>Trades and balances save locally in this browser.</span></footer>
   </main>
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
+  <script type="module" src="./market-panel.mjs"></script>
   <script type="module">
     import {HORIZON, PATH_COUNT, simulate} from './scenarios.mjs';
 

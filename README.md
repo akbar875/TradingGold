@@ -115,6 +115,10 @@ ke formulir. Posisi paper baru dibuka setelah pengguna menekan BUY atau SELL.
 Demo memakai feed sintetis di browser. Dashboard monitoring MT5 dijalankan
 secara lokal sesuai panduan di atas.
 
+Panel **Bot AI · Pemantauan XAU/USD** membaca snapshot tren dan berita yang
+diperbarui oleh penjadwal, terpisah dari akun paper. Lihat
+[setup sumber data dan penjadwal bot](docs/VERCEL_MARKET_BOT.md).
+
 Jika URL branch `*-git-main-*.vercel.app` meminta login, buka deployment dengan
 akun yang punya akses ke proyek. Gunakan domain produksi untuk akses publik
 setelah memastikan deployment dari commit terbaru sudah dipromosikan.

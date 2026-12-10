@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import market from '../api/market.mjs';
+import refresh from '../api/market-refresh.mjs';
+import {currentSnapshot, decide, readCalendar, readHeadlines, readTrend} from '../web-demo/server/market.mjs';
+
+const minute = 60_000;
+const now = Date.parse('2026-12-10T13:30:00Z');
+const timestamp = time => new Date(time).toISOString().slice(0, 19);
+const prices = {
+  meta: {symbol: 'XAU/USD', interval: '1min'},
+  values: Array.from({length: 61}, (_, i) => ({datetime: timestamp(now - i * minute), close: String(3200 - i)})),
+};
+const release = {Event: 'CPI', Country: 'United States', Importance: 3, DateSpan: '0'};
+const article = {id: 1, title: 'Gold rises as Treasury yields fall', description: 'Recent move', date: timestamp(now - minute)};
+
+test('ignores the forming candle, then rejects gaps and stale data', () => {
+  prices.values[0].close = '9000';
+  const trend = readTrend(prices, now);
+  assert.deepEqual(trend, {direction: 'UP', candleClosedAt: now, close: 3199});
+  assert.equal(readTrend({...prices, values: prices.values.filter((_, i) => i !== 10)}, now), null);
+  assert.equal(readTrend({...prices, values: prices.values.slice(4)}, now), null);
+});
+
+test('requires valid news and calendar, and expires bias before a release', () => {
+  const trend = readTrend(prices, now);
+  const headlines = readHeadlines([article, {...article, id: 2, date: timestamp(now + minute)}], now);
+  const analysis = {bias: 'UP', summary: 'Imbal hasil turun.'};
+  const upcoming = readCalendar([{...release, Date: timestamp(now + 31 * minute)}], now);
+  assert.equal(headlines.length, 1);
+  assert.equal(decide(trend, null, analysis, headlines, now).reason, 'CALENDAR_UNAVAILABLE');
+  assert.equal(decide(trend, upcoming, null, headlines, now).reason, 'NEWS_UNAVAILABLE');
+  assert.equal(decide(trend, upcoming, {...analysis, bias: 'DOWN'}, headlines, now).decision, 'WAIT');
+  const signal = decide(trend, upcoming, analysis, headlines, now);
+  assert.equal(signal.decision, 'BUY');
+  assert.equal(signal.expiresAt, now + minute);
+  assert.equal(currentSnapshot(signal, now + minute).reason, 'STALE');
+  assert.equal(readCalendar([{...release, Date: 'invalid'}], now), null);
+  const active = readCalendar([{...release, Date: timestamp(now - 5 * minute)}], now);
+  assert.equal(decide(trend, active, analysis, headlines, now).reason, 'HIGH_IMPACT');
+});
+
+function response() {
+  return {setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; }};
+}
+
+test('scheduled refresh writes an independent snapshot; public reads never refresh', async t => {
+  const env = {...process.env};
+  t.after(() => { process.env = env; });
+  Object.assign(process.env, {
+    CRON_SECRET: 'fixture-secret', TWELVE_DATA_API_KEY: 'fixture', TRADING_ECONOMICS_API_KEY: 'fixture',
+    OPENAI_API_KEY: 'fixture', UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 'fixture',
+  });
+  const clock = Math.floor(Date.now() / minute) * minute;
+  const storage = new Map();
+  let assessments = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const address = new URL(url);
+    if (address.hostname === 'redis.example') {
+      const [command, key, value, option] = JSON.parse(init.body);
+      if (command === 'GET') return Response.json({result: storage.get(key) ?? null});
+      if (option === 'NX' && storage.has(key)) return Response.json({result: null});
+      storage.set(key, value);
+      return Response.json({result: 'OK'});
+    }
+    if (address.hostname === 'api.twelvedata.com') return Response.json({...prices,
+      values: prices.values.map((bar, i) => ({...bar, datetime: timestamp(clock - i * minute)}))});
+    if (address.pathname.startsWith('/calendar/')) return Response.json([]);
+    if (address.pathname === '/news') return Response.json([{...article, date: timestamp(clock - minute)}]);
+    assert.equal(address.hostname, 'api.openai.com');
+    assessments++;
+    return Response.json({status: 'completed', output: [{type: 'message', content: [
+      {type: 'output_text', text: JSON.stringify({bias: 'UP', summary: 'Imbal hasil turun.'})},
+    ]}]});
+  });
+  const unauthorized = await refresh({method: 'GET', headers: {}}, response());
+  assert.equal(unauthorized.code, 401);
+  const before = await market({method: 'GET'}, response());
+  assert.equal(before.body.reason, 'NO_SNAPSHOT');
+  assert.equal(assessments, 0);
+  const request = {method: 'POST', headers: {authorization: 'Bearer fixture-secret'}};
+  const updated = await refresh(request, response());
+  assert.equal(updated.body.decision, 'BUY');
+  assert.equal((await refresh(request, response())).code, 202);
+  assert.equal((await market({method: 'GET'}, response())).body.decision, 'BUY');
+  assert.equal(assessments, 1);
+});
