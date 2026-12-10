@@ -14,8 +14,11 @@ export default async function handler(req, res) {
   if (!secret || !timingSafeEqual(digest(req.headers.authorization || ''), digest(`Bearer ${secret}`))) {
     return res.status(401).json(wait('UNAUTHORIZED'));
   }
+  const provider = process.env.MARKET_AI_PROVIDER || 'openai';
+  const apiKey = provider === 'openrouter' ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY';
+  if (!['openrouter', 'openai'].includes(provider)) return res.status(503).json(wait('NOT_CONFIGURED'));
   if (['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'TWELVE_DATA_API_KEY',
-    'TRADING_ECONOMICS_API_KEY', 'OPENAI_API_KEY'].some(name => !process.env[name])) {
+    'TRADING_ECONOMICS_API_KEY', apiKey].some(name => !process.env[name])) {
     return res.status(503).json(wait('NOT_CONFIGURED'));
   }
 
@@ -24,7 +27,7 @@ export default async function handler(req, res) {
     if (await redis(['SET', `${SNAPSHOT_KEY}:lease`, '1', 'NX', 'EX', 55]) !== 'OK') {
       return res.status(202).json({status: 'SKIPPED'});
     }
-    const snapshot = await buildSnapshot();
+    const snapshot = await buildSnapshot(provider);
     snapshot.expiresAt ??= Date.now() + 120_000;
     await redis(['SET', SNAPSHOT_KEY, JSON.stringify(snapshot), 'EX', 600]);
     return res.status(200).json({status: 'UPDATED', decision: snapshot.decision, reason: snapshot.reason});

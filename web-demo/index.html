@@ -29,7 +29,6 @@
     .eyebrow { color:var(--gold); text-transform:uppercase; letter-spacing:.19em; font-size:11px; font-weight:800; margin-bottom:8px; }
     h1 { font-size:clamp(25px,3vw,36px); letter-spacing:-.045em; line-height:1.15; font-weight:740; margin:0; }
     .subtitle { color:var(--muted); margin:9px 0 0; font-size:13px; line-height:1.5; }
-    .session-note { font-size:12px; color:var(--muted); }
     .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:18px; }
     .metric { border:1px solid var(--border); padding:19px 20px; border-radius:15px; background:var(--surface); min-width:0; }
     .metric-label { font-size:11px; font-weight:650; color:var(--muted); margin-bottom:9px; letter-spacing:.05em; }
@@ -134,7 +133,7 @@
       <div class="brand"><div class="mark" aria-hidden="true">A</div><div><div class="brand-name">AURUM DESK</div><div class="brand-caption">TRADING TERMINAL</div></div></div>
       <div class="top-actions"><span class="pill"><span class="dot"></span>PAPER ACCOUNT</span><button class="soft-button" id="pauseBtn" title="Pause or resume simulated prices">Pause</button><button class="soft-button" id="resetBtn" title="Reset demo account">Reset</button></div>
     </header>
-    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Trade Gold / US Dollar</h1><p class="subtitle">Practice XAU/USD trades with virtual funds and simulated market movements.</p></div><div class="session-note">100% simulated prices · No real-money orders</div></div>
+    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Trade Gold / US Dollar</h1><p class="subtitle">Practice XAU/USD trades with virtual funds and simulated market movements.</p></div></div>
     <section class="scalp-signal" id="market-bot" aria-labelledby="market-bot-label" lang="id" data-decision="WAIT" style="margin:0 0 18px">
       <span class="chart-caption" id="market-bot-label">Bot AI · Pemantauan XAU/USD</span>
       <strong id="market-bot-decision" aria-live="polite">TUNGGU</strong>
@@ -156,7 +155,7 @@
           <strong id="scalp-decision" aria-live="polite">TUNGGU</strong>
           <p class="hint" id="scalp-reason">Menunggu riwayat candle demo tertutup.</p>
         </section>
-        <div class="chart-bar"><span class="chart-caption">Price movement · Candlesticks</span><div class="timeframes" aria-label="Chart timeframe"><button class="active" data-tf="1" aria-pressed="true">1m</button><button data-tf="5" aria-pressed="false">5m</button><button data-tf="15" aria-pressed="false">15m</button><button data-tf="60" aria-pressed="false">1h</button></div></div>
+        <div class="chart-bar"><span class="chart-caption">Chart paper · Harga sintetis</span><div class="timeframes" aria-label="Chart timeframe"><button class="active" data-tf="1" aria-pressed="true">1m</button><button data-tf="5" aria-pressed="false">5m</button><button data-tf="15" aria-pressed="false">15m</button><button data-tf="60" aria-pressed="false">1h</button></div></div>
         <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Simulated XAU/USD candlestick chart"></canvas></div>
         <div class="chart-foot"><div class="legend"><span class="legend-item"><i class="legend-swatch" style="background:var(--green)"></i>Bullish</span><span class="legend-item"><i class="legend-swatch" style="background:var(--red)"></i>Bearish</span></div><span>1 tick = 1 simulated minute</span></div>
         <section class="scenario-panel" aria-labelledby="scenario-title">

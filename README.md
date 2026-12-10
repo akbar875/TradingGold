@@ -116,8 +116,8 @@ Demo memakai feed sintetis di browser. Dashboard monitoring MT5 dijalankan
 secara lokal sesuai panduan di atas.
 
 Panel **Bot AI · Pemantauan XAU/USD** membaca snapshot tren dan berita yang
-diperbarui oleh worker Qwen/Ollama di host yang terus aktif atau oleh penjadwal
-HTTP, terpisah dari akun paper. Lihat [setup bot](docs/VERCEL_MARKET_BOT.md).
+diperbarui oleh penjadwal dengan Qwen terkelola atau worker Qwen/Ollama di
+host yang terus aktif. Lihat [setup bot](docs/VERCEL_MARKET_BOT.md).
 
 Jika URL branch `*-git-main-*.vercel.app` meminta login, buka deployment dengan
 akun yang punya akses ke proyek. Gunakan domain produksi untuk akses publik

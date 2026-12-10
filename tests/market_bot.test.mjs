@@ -51,11 +51,13 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
   Object.assign(process.env, {
     CRON_SECRET: 'fixture-secret', TWELVE_DATA_API_KEY: 'fixture', TRADING_ECONOMICS_API_KEY: 'fixture',
     OPENAI_API_KEY: 'fixture', UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 'fixture',
+    MARKET_AI_PROVIDER: 'openai',
   });
   const clock = Math.floor(Date.now() / minute) * minute;
   const storage = new Map();
   let assessments = 0;
   let localAssessments = 0;
+  let managedAssessments = 0;
   let localIncomplete = false;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const address = new URL(url);
@@ -81,11 +83,21 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
       localAssessments++;
       const request = JSON.parse(init.body);
       assert.equal(request.think, true);
-      assert.equal(request.model, 'qwen3.6:27b');
+      assert.equal(request.model, 'qwen3:4b');
       if (localIncomplete) return Response.json({done: true, done_reason: 'length', message: {thinking: 'Internal reasoning'}});
       return Response.json({done: true, done_reason: 'stop', message: {
         thinking: 'Internal reasoning', content: JSON.stringify({bias: 'UP', summary: 'Imbal hasil turun.'}),
       }});
+    }
+    if (address.hostname === 'openrouter.ai') {
+      managedAssessments++;
+      const request = JSON.parse(init.body);
+      assert.equal(request.model, 'qwen/qwen3.6-27b');
+      assert.equal(request.provider.require_parameters, true);
+      assert.equal(request.reasoning.enabled, true);
+      return Response.json({choices: [{finish_reason: 'stop', message: {
+        content: JSON.stringify({bias: 'UP', summary: 'Imbal hasil turun.'}),
+      }}]});
     }
     assert.equal(address.hostname, 'api.openai.com');
     assessments++;
@@ -111,7 +123,7 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
   delete process.env.OLLAMA_MODEL;
   assert.equal((await refreshLocalMarket()).decision, 'BUY');
   const local = (await market({method: 'GET'}, response())).body;
-  assert.equal(local.news.model, 'qwen3.6:27b');
+  assert.equal(local.news.model, 'qwen3:4b');
   assert.ok(!JSON.stringify(local).includes('Internal reasoning'));
   assert.equal((await refreshLocalMarket()).decision, 'BUY');
   assert.equal(localAssessments, 1);
@@ -119,4 +131,13 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
   localIncomplete = true;
   assert.equal((await refreshLocalMarket()).reason, 'NEWS_UNAVAILABLE');
   assert.equal((await market({method: 'GET'}, response())).body.decision, 'WAIT');
+
+  process.env.MARKET_AI_PROVIDER = 'openrouter';
+  delete process.env.OPENROUTER_API_KEY;
+  assert.equal((await refresh(request, response())).body.reason, 'NOT_CONFIGURED');
+  process.env.OPENROUTER_API_KEY = 'fixture';
+  assert.equal((await refresh(request, response())).body.decision, 'BUY');
+  assert.equal((await market({method: 'GET'}, response())).body.news.model, 'qwen/qwen3.6-27b');
+  assert.equal(managedAssessments, 1);
+  assert.equal(assessments, 1);
 });

@@ -13,6 +13,11 @@ const NEWS_SCHEMA = {
     bias: {type: 'string', enum: ['UP', 'DOWN', 'UNCLEAR']}, summary: {type: 'string'},
   },
 };
+const MODELS = {
+  ollama: () => process.env.OLLAMA_MODEL || 'qwen3:4b',
+  openrouter: () => 'qwen/qwen3.6-27b',
+  openai: () => process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+};
 
 async function json(url, init = {}, timeout = 6500) {
   const response = await fetch(url, {...init, redirect: 'error', signal: AbortSignal.timeout(timeout)});
@@ -31,9 +36,7 @@ export async function redis(command) {
 }
 
 async function assess(headlines, provider) {
-  const model = provider === 'ollama'
-    ? process.env.OLLAMA_MODEL || 'qwen3.6:27b'
-    : process.env.OPENAI_MODEL || 'gpt-4.1-mini';
+  const model = MODELS[provider]();
   const digest = createHash('sha256').update(JSON.stringify({provider, model, headlines})).digest('hex');
   const key = `aurum:xauusd:v1:news:${digest}`;
   const cached = await redis(['GET', key]);
@@ -43,7 +46,7 @@ async function assess(headlines, provider) {
   }
 
   const input = JSON.stringify(headlines);
-  const text = provider === 'ollama' ? await assessWithOllama(model, input) : await assessWithOpenAI(model, input);
+  const text = await ASSESSORS[provider](model, input);
   if (!text) return null;
   let assessment;
   try { assessment = JSON.parse(text); } catch { return null; }
@@ -58,12 +61,28 @@ async function assessWithOllama(model, input) {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
-      model, stream: false, think: true, keep_alive: '15m', format: NEWS_SCHEMA,
-      options: {num_ctx: 4096, num_predict: 1600, temperature: 0.3},
+      model, stream: false, think: true, keep_alive: '90s', format: NEWS_SCHEMA,
+      options: {num_ctx: 4096, num_predict: 1200, temperature: 0.3},
       messages: [{role: 'system', content: NEWS_PROMPT}, {role: 'user', content: input}],
     }),
   }, 75_000);
   return output.done && output.done_reason === 'stop' ? output.message?.content : null;
+}
+
+async function assessWithOpenRouter(model, input) {
+  const output = await json('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      model, stream: false, max_completion_tokens: 1200,
+      reasoning: {enabled: true, exclude: true},
+      provider: {require_parameters: true},
+      response_format: {type: 'json_schema', json_schema: {name: 'gold_news_bias', strict: true, schema: NEWS_SCHEMA}},
+      messages: [{role: 'system', content: NEWS_PROMPT}, {role: 'user', content: input}],
+    }),
+  }, 18_000);
+  const choice = output.choices?.[0];
+  return choice?.finish_reason === 'stop' ? choice.message?.content : null;
 }
 
 async function assessWithOpenAI(model, input) {
@@ -79,6 +98,8 @@ async function assessWithOpenAI(model, input) {
   if (output.status !== 'completed') return null;
   return output.output?.find(item => item.type === 'message')?.content?.find(item => item.type === 'output_text')?.text;
 }
+
+const ASSESSORS = {ollama: assessWithOllama, openrouter: assessWithOpenRouter, openai: assessWithOpenAI};
 
 function tradingEconomics(path, parameters) {
   const url = new URL(path, TE);
