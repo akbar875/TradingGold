@@ -121,6 +121,14 @@
     .toast { position:fixed; z-index:10; bottom:28px; right:28px; max-width:min(370px,calc(100vw - 36px)); padding:14px 17px; background:#24384b; border:1px solid #3c5266; box-shadow:0 15px 40px #0008; color:#f0f5fb; border-radius:11px; font-size:13px; font-weight:650; opacity:0; transform:translateY(12px); transition:.25s; pointer-events:none; }
     .toast.show { opacity:1; transform:translateY(0); }
     .toast.error { border-color:#b35e70; }
+    .exness-tools { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:end; padding:15px 23px; border-top:1px solid var(--border); }
+    .exness-tools label { display:grid; gap:5px; color:var(--muted); font-size:12px; min-width:0; }
+    .exness-tools input { max-width:100%; color:var(--text); font-size:12px; }
+    .exness-quotes { display:flex; flex-wrap:wrap; gap:12px 24px; font-variant-numeric:tabular-nums; }
+    .exness-quotes strong { display:block; margin-top:4px; color:var(--text); font-size:22px; }
+    .exness-placeholder { display:grid; place-items:center; height:100%; text-align:center; padding:20px; color:var(--muted); font-size:14px; }
+    .market-view { margin-bottom:18px; }
+    [hidden] { display:none !important; }
     @media(max-width:1100px) { .main-grid { grid-template-columns:minmax(0,1fr) 310px; } .metrics { gap:9px; } .metric { padding:16px 14px; } .order-body,.order-head { padding-left:18px; padding-right:18px; } .market-head { padding-left:18px; padding-right:18px; } }
     @media(max-width:780px) { .app { padding:0 16px 24px; } .topbar { height:72px; margin-bottom:19px; } .heading { display:block; } .session-note { margin-top:12px; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .main-grid { grid-template-columns:1fr; } .chart-wrap { height:315px; } .metric-value { font-size:23px; } .order-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; } .field-block { margin-bottom:14px; } .order-label { grid-column:1/-1; } .trade-area { grid-column:1/-1; } }
     @media(max-width:520px) { .brand-name { font-size:15px; } .brand-caption { font-size:9px; } .mark { width:34px; height:34px; font-size:22px; } .top-actions { gap:7px; } .pill { padding:8px 9px; font-size:9px; } .soft-button { padding:8px 9px; font-size:10px; } .heading { margin-bottom:16px; } .metric { padding:14px; } .metric-value { font-size:20px; } .metric-label { font-size:10px; } .market-status { font-size:9px; } .chart-wrap { height:277px; margin-left:7px; margin-right:8px; } .market-head { padding:17px 16px; } .chart-bar { padding:11px 14px 0; } .chart-foot { padding:7px 14px 16px; } .current-price { font-size:34px; } .order-body { display:block; } .table-header { padding:17px 15px 13px; } .record-count { display:none; } th,td { padding:12px 14px; } .footer { display:block; } }
@@ -131,9 +139,33 @@
   <main class="app">
     <header class="topbar">
       <div class="brand"><div class="mark" aria-hidden="true">A</div><div><div class="brand-name">AURUM DESK</div><div class="brand-caption">TRADING TERMINAL</div></div></div>
-      <div class="top-actions"><span class="pill"><span class="dot"></span>PAPER ACCOUNT</span><button class="soft-button" id="pauseBtn" title="Pause or resume simulated prices">Pause</button><button class="soft-button" id="resetBtn" title="Reset demo account">Reset</button></div>
+      <div class="top-actions" id="paper-actions" hidden><span class="pill"><span class="dot"></span>PAPER ACCOUNT</span><button class="soft-button" id="pauseBtn" title="Pause or resume simulated prices">Pause</button><button class="soft-button" id="resetBtn" title="Reset demo account">Reset</button></div>
     </header>
-    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Trade Gold / US Dollar</h1><p class="subtitle">Practice XAU/USD trades with virtual funds and simulated market movements.</p></div></div>
+    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Gold / US Dollar</h1><p class="subtitle" id="view-caption">XAU/USD · Exness</p></div><button class="soft-button" id="switch-view" aria-pressed="false">Buka simulasi paper</button></div>
+    <section class="panel market-view" id="exness-view" aria-labelledby="exness-title" lang="id">
+      <div class="market-head">
+        <div class="market-title-row"><div><div class="instrument-title" id="exness-title">Chart Exness</div><div class="instrument-sub" id="exness-meta">Candle 15 detik · Bid</div></div><span class="market-status" id="exness-source">EXNESS</span></div>
+        <p class="hint" id="exness-status" role="status">Memeriksa koneksi Exness…</p>
+        <div class="exness-quotes" hidden id="exness-quotes">
+          <span class="hint">Sell / Bid<strong id="exness-bid"></strong></span>
+          <span class="hint">Buy / Ask<strong id="exness-ask"></strong></span>
+          <span class="hint">Spread<strong id="exness-spread"></strong></span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="exness-chart" hidden role="img" aria-label="Candle Bid XAU/USD Exness, 15 detik"></canvas>
+        <div class="exness-placeholder" id="exness-empty">Hubungkan feed Exness atau pilih arsip tick Exness untuk menampilkan chart.</div>
+      </div>
+      <div class="chart-foot"><span>Harga dalam USD · Waktu WIB</span><span id="exness-time"></span></div>
+      <div class="exness-tools">
+        <label>CSV Tick History Exness<input id="exness-file" type="file" accept=".csv,text/csv"></label>
+        <label>Tampilkan hingga (WIB, opsional)<input id="exness-cutoff" type="datetime-local" step="1"></label>
+        <button class="soft-button" id="exness-example">Lihat data screenshot</button>
+        <button class="soft-button" id="exness-refresh">Periksa feed</button>
+        <a class="hint" href="https://www.exness.com/tick-history/" target="_blank" rel="noopener noreferrer">Unduh Tick History</a>
+      </div>
+    </section>
+    <div id="paper-view" hidden>
     <section class="scalp-signal" id="market-bot" aria-labelledby="market-bot-label" lang="id" data-decision="WAIT" style="margin:0 0 18px">
       <span class="chart-caption" id="market-bot-label">Bot AI · Pemantauan XAU/USD</span>
       <strong id="market-bot-decision" aria-live="polite">TUNGGU</strong>
@@ -183,8 +215,10 @@
       <div class="table-scroll"><div id="tableContent" aria-live="polite"></div></div>
     </section>
     <footer class="footer"><span>Aurum Desk · Educational prototype · All quotes, fills, and results are simulated.</span><span>Trades and balances save locally in this browser.</span></footer>
+    </div>
   </main>
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
+  <script type="module" src="./exness-panel.mjs"></script>
   <script type="module" src="./market-panel.mjs"></script>
   <script type="module">
     import {HORIZON, PATH_COUNT, simulate} from './scenarios.mjs';

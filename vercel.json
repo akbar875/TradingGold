@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "mkdir -p build/vercel && cp web-demo/index.html web-demo/scenarios.mjs web-demo/market-panel.mjs build/vercel/",
+  "buildCommand": "mkdir -p build/vercel && cp web-demo/index.html web-demo/scenarios.mjs web-demo/market-panel.mjs web-demo/exness-data.mjs web-demo/exness-panel.mjs build/vercel/",
   "functions": {"api/market-refresh.mjs": {"maxDuration": 45}},
   "outputDirectory": "build/vercel"
 }
