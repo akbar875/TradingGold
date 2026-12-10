@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import market from '../api/market.mjs';
 import refresh from '../api/market-refresh.mjs';
+import {refreshLocalMarket} from '../web-demo/server/market-worker.mjs';
 import {currentSnapshot, decide, readCalendar, readHeadlines, readTrend} from '../web-demo/server/market.mjs';
 
 const minute = 60_000;
@@ -54,10 +55,19 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
   const clock = Math.floor(Date.now() / minute) * minute;
   const storage = new Map();
   let assessments = 0;
+  let localAssessments = 0;
+  let localIncomplete = false;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const address = new URL(url);
     if (address.hostname === 'redis.example') {
       const [command, key, value, option] = JSON.parse(init.body);
+      if (command === 'EVAL') {
+        const [, , , lease, snapshot, token, payload] = JSON.parse(init.body);
+        if (storage.get(lease) !== token) return Response.json({result: 0});
+        storage.set(snapshot, payload);
+        storage.delete(lease);
+        return Response.json({result: 1});
+      }
       if (command === 'GET') return Response.json({result: storage.get(key) ?? null});
       if (option === 'NX' && storage.has(key)) return Response.json({result: null});
       storage.set(key, value);
@@ -67,6 +77,16 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
       values: prices.values.map((bar, i) => ({...bar, datetime: timestamp(clock - i * minute)}))});
     if (address.pathname.startsWith('/calendar/')) return Response.json([]);
     if (address.pathname === '/news') return Response.json([{...article, date: timestamp(clock - minute)}]);
+    if (address.pathname === '/api/chat') {
+      localAssessments++;
+      const request = JSON.parse(init.body);
+      assert.equal(request.think, true);
+      assert.equal(request.model, 'qwen3.6:27b');
+      if (localIncomplete) return Response.json({done: true, done_reason: 'length', message: {thinking: 'Internal reasoning'}});
+      return Response.json({done: true, done_reason: 'stop', message: {
+        thinking: 'Internal reasoning', content: JSON.stringify({bias: 'UP', summary: 'Imbal hasil turun.'}),
+      }});
+    }
     assert.equal(address.hostname, 'api.openai.com');
     assessments++;
     return Response.json({status: 'completed', output: [{type: 'message', content: [
@@ -84,4 +104,19 @@ test('scheduled refresh writes an independent snapshot; public reads never refre
   assert.equal((await refresh(request, response())).code, 202);
   assert.equal((await market({method: 'GET'}, response())).body.decision, 'BUY');
   assert.equal(assessments, 1);
+
+  assert.equal((await refreshLocalMarket()).status, 'SKIPPED');
+  for (const key of storage.keys()) if (key.endsWith(':lease')) storage.delete(key);
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OLLAMA_MODEL;
+  assert.equal((await refreshLocalMarket()).decision, 'BUY');
+  const local = (await market({method: 'GET'}, response())).body;
+  assert.equal(local.news.model, 'qwen3.6:27b');
+  assert.ok(!JSON.stringify(local).includes('Internal reasoning'));
+  assert.equal((await refreshLocalMarket()).decision, 'BUY');
+  assert.equal(localAssessments, 1);
+  for (const key of storage.keys()) if (key.includes(':news:')) storage.delete(key);
+  localIncomplete = true;
+  assert.equal((await refreshLocalMarket()).reason, 'NEWS_UNAVAILABLE');
+  assert.equal((await market({method: 'GET'}, response())).body.decision, 'WAIT');
 });

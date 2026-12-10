@@ -35,7 +35,7 @@ function render(data) {
     ? `Tren ${trendText[data.trend.direction]} · Penutupan M1 ${data.trend.close.toLocaleString('id-ID')} · ${dateFormat.format(data.trend.candleClosedAt)} WIB · Twelve Data` : '';
   const news = document.getElementById('market-bot-news');
   news.hidden = !data.news;
-  news.textContent = data.news ? `${data.news.summary} · Trading Economics · ${dateFormat.format(data.news.publishedAt)} WIB` : '';
+  news.textContent = data.news ? `${data.news.summary} · ${data.news.model || 'AI'} · Trading Economics · ${dateFormat.format(data.news.publishedAt)} WIB` : '';
   if (Number.isFinite(remaining) && remaining > 0) expiryTimer = setTimeout(() => render({reason: 'STALE'}), remaining);
 }
 

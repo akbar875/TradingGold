@@ -1,0 +1,24 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+  market-worker:
+    image: node:22-alpine
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 110s
+    depends_on:
+      - ollama
+    working_dir: /app
+    command: ["node", "market-worker.mjs"]
+    env_file: .env.market-worker
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - ./web-demo/server:/app:ro
+
+volumes:
+  ollama-models:

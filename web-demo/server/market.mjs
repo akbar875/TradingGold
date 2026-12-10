@@ -75,7 +75,7 @@ export function decide(trend, calendar, assessment, headlines, now) {
   if (context.expiresAt <= now) return {...context, ...wait('HIGH_IMPACT')};
   if (!headlines.length || !validAssessment(assessment)) return {...context, ...wait('NEWS_UNAVAILABLE')};
 
-  const news = {bias: assessment.bias, summary: assessment.summary, publishedAt: headlines[0].publishedAt};
+  const news = {bias: assessment.bias, summary: assessment.summary, model: assessment.model, publishedAt: headlines[0].publishedAt};
   context.news = news;
   context.expiresAt = Math.min(context.expiresAt, ...headlines.map(item => item.publishedAt + 360 * MINUTE));
   if (context.expiresAt <= now) return {...context, ...wait('NEWS_UNAVAILABLE')};
