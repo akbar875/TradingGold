@@ -102,6 +102,14 @@ lebih dulu, SL lebih dulu, atau tidak mencapai keduanya. Perhitungan level
 memakai pergerakan harga terkini dan spread simulasi dengan target imbalan
 sekitar 1,5 kali jarak SL. Pemilihan timeframe chart hanya mengubah tampilan.
 
+Di atas chart, status scalping demo menampilkan **BOLEH MASUK BUY**,
+**BOLEH MASUK SELL**, atau **TUNGGU**. Status memakai rata-rata hasil lintasan
+setelah spread demo, dibagi jarak entry ke SL (1 R). Simulasi memakai quote
+pertama yang melewati SL atau TP, atau quote terakhir pada menit ke-15 jika
+keduanya belum tersentuh. Status masuk perlu rata-rata minimal +0,10 R dan
+keunggulan minimal 0,05 R atas sisi lain. Ambang ini adalah parameter demo
+yang belum divalidasi dengan data broker.
+
 Klik **Use BUY levels** atau **Use SELL levels** untuk menyalin SL dan TP
 ke formulir. Posisi paper baru dibuka setelah pengguna menekan BUY atau SELL.
 Demo memakai feed sintetis di browser. Dashboard monitoring MT5 dijalankan

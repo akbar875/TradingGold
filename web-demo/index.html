@@ -64,6 +64,11 @@
     .scenario-panel { padding:16px 18px; margin:0 16px 16px; border:1px solid var(--border); border-radius:12px; background:#101a27; }
     .scenario-panel h2 { font-size:16px; margin:0; }
     .scenario-panel p { margin:7px 0 0; }
+    .scalp-signal { margin:14px 16px 0; padding:12px 16px; border:1px solid var(--border); border-left:3px solid var(--gold); border-radius:10px; background:#101a27; }
+    .scalp-signal[data-decision="BUY"] { border-left-color:var(--green); }
+    .scalp-signal[data-decision="SELL"] { border-left-color:var(--red); }
+    .scalp-signal strong { display:block; margin-top:3px; font-size:clamp(17px, 2.6vw, 22px); }
+    .scalp-signal p { margin:5px 0 0; }
     .scenario-direction { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; font-weight:700; }
     .scenario-plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; margin-top:12px; }
     .scenario-plan { min-width:0; border:1px solid var(--border); border-radius:9px; padding:10px 12px; }
@@ -139,6 +144,11 @@
     <section class="main-grid">
       <article class="panel" aria-label="XAU/USD market chart">
         <div class="market-head"><div class="market-title-row"><div class="instrument"><div class="gold-icon" aria-hidden="true">Au</div><div><div class="instrument-title">XAU / USD</div><div class="instrument-sub">Gold Spot · US Dollar · Demo</div></div></div><div class="market-status">SIMULATED FEED</div></div><div class="quote-row"><div><div class="current-price" id="currentPrice">3,275.40</div><div class="price-change" id="priceChange">+0.00 (+0.00%)</div></div><div class="spread-block">Bid / Ask<strong id="bidAsk">3,275.24 / 3,275.56</strong></div></div></div>
+        <section class="scalp-signal" id="scalp-signal" aria-labelledby="scalp-label" lang="id" data-decision="WAIT">
+          <span class="chart-caption" id="scalp-label">Scalping · Demo sintetis</span>
+          <strong id="scalp-decision" aria-live="polite">TUNGGU</strong>
+          <p class="hint" id="scalp-reason">Menunggu riwayat candle demo tertutup.</p>
+        </section>
         <div class="chart-bar"><span class="chart-caption">Price movement · Candlesticks</span><div class="timeframes" aria-label="Chart timeframe"><button class="active" data-tf="1" aria-pressed="true">1m</button><button data-tf="5" aria-pressed="false">5m</button><button data-tf="15" aria-pressed="false">15m</button><button data-tf="60" aria-pressed="false">1h</button></div></div>
         <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Simulated XAU/USD candlestick chart"></canvas></div>
         <div class="chart-foot"><div class="legend"><span class="legend-item"><i class="legend-swatch" style="background:var(--green)"></i>Bullish</span><span class="legend-item"><i class="legend-swatch" style="background:var(--red)"></i>Bearish</span></div><span>1 tick = 1 simulated minute</span></div>
@@ -256,6 +266,13 @@
       const htmlEscape=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
       const time=t=>new Date(t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
       const share=count=>`${fmt(100 * count / PATH_COUNT, 1)}%`;
+      const formatR = value => `${value > 0 ? '+' : ''}${value.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} R`;
+      const decisionText = {BUY: 'BOLEH MASUK BUY', SELL: 'BOLEH MASUK SELL', WAIT: 'TUNGGU'};
+      const decisionReasons = {
+        LOW_RETURN: 'Rata-rata hasil simulasi belum mencapai +0,10 R.',
+        CLOSE_RESULTS: 'Selisih hasil BUY dan SELL kurang dari 0,05 R.',
+        CLEAR_LEAD: 'Rata-rata hasil simulasi positif dan unggul setelah spread demo.',
+      };
       for (const side of ['BUY', 'SELL']) {
         $('scenario-plans').insertAdjacentHTML('beforeend', `
           <div class="scenario-plan">
@@ -281,6 +298,14 @@
         if (closed === scenarioCandle) return;
         scenarioCandle = closed;
         scenario = simulate(state.candles, SPREAD);
+        const decision = scenario?.decision ?? 'WAIT';
+        if ($('scalp-signal').dataset.decision !== decision) {
+          $('scalp-signal').dataset.decision = decision;
+          $('scalp-decision').textContent = decisionText[decision];
+        }
+        $('scalp-reason').textContent = scenario
+          ? `${decisionReasons[scenario.reason]} BUY ${formatR(scenario.plans.BUY.averageR)} · SELL ${formatR(scenario.plans.SELL.averageR)}. 1 R = jarak SL dari entry.`
+          : 'Menunggu riwayat candle demo tertutup.';
         $('scenario-content').hidden = !scenario;
         if (!scenario) {
           $('scenario-status').textContent = 'Waiting for a continuous history of closed demo candles.';
