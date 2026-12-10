@@ -89,10 +89,23 @@ drawdown. Lihat [setup dashboard dan kontrak input](docs/DASHBOARD_GUIDE.md).
 
 Hubungkan proyek Vercel ke repo ini, gunakan root repo sebagai **Root
 Directory**, dan pilih `main` sebagai branch produksi. `vercel.json` memilih
-preset **Other**, melewati instalasi dependensi, dan menyalin
-`xauusd-trading-demo.html` ke `build/vercel/index.html`. Vercel menyajikan demo
-paper trading di `/`. Dashboard monitoring Streamlit dijalankan secara lokal
-sesuai panduan di atas.
+preset **Other**, melewati instalasi dependensi, dan menyalin halaman serta
+modul simulasi dari `web-demo/` ke `build/vercel/`. Vercel menyajikan demo
+paper trading di `/`.
+
+Panel **Monte Carlo** menghitung ulang 2.048 lintasan setiap candle demo 1 menit
+tutup. Tiap lintasan mengambil satu rentang 15 perubahan harga berurutan dari
+maksimal 240 perubahan harga terakhir. Panel menampilkan persentase lintasan
+yang berakhir naik, turun, atau datar. Untuk BUY dan SELL, panel menampilkan
+entry, SL, TP, rasio imbalan/risiko, serta persentase lintasan yang mencapai TP
+lebih dulu, SL lebih dulu, atau tidak mencapai keduanya. Perhitungan level
+memakai pergerakan harga terkini dan spread simulasi dengan target imbalan
+sekitar 1,5 kali jarak SL. Pemilihan timeframe chart hanya mengubah tampilan.
+
+Klik **Use BUY levels** atau **Use SELL levels** untuk menyalin SL dan TP
+ke formulir. Posisi paper baru dibuka setelah pengguna menekan BUY atau SELL.
+Demo memakai feed sintetis di browser. Dashboard monitoring MT5 dijalankan
+secara lokal sesuai panduan di atas.
 
 Jika URL branch `*-git-main-*.vercel.app` meminta login, buka deployment dengan
 akun yang punya akses ke proyek. Gunakan domain produksi untuk akses publik
@@ -115,8 +128,8 @@ data/logs/models/  direktori runtime; isinya diabaikan Git
 Dokumen asli dan baseline tetap di root, tanpa perubahan. `README_ID.md` adalah
 panduan **v2 historis**; file yang disebut di sana belum tentu tersedia.
 `aurum_ai.py` belum dimigrasikan ke v3 dan tidak dijalankan oleh CLI baru.
-`xauusd-trading-demo.html` adalah simulasi paper trading terpisah, bukan dashboard
-live. Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
+`xauusd-trading-demo.html` menyimpan demo paper trading historis.
+Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
 
 Audit EA dan bridge Python bisa diekspor secara lokal ke CSV atau JSONL.
 Lihat [panduan jurnal audit](docs/AUDIT_JOURNAL.md) untuk filter dan korelasi ID.

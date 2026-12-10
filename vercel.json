@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "mkdir -p build/vercel && cp xauusd-trading-demo.html build/vercel/index.html",
+  "buildCommand": "mkdir -p build/vercel && cp web-demo/index.html web-demo/scenarios.mjs build/vercel/",
   "outputDirectory": "build/vercel"
 }
