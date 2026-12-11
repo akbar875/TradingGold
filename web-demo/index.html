@@ -130,9 +130,15 @@
     .market-view { margin-bottom:18px; }
     .chart-sources { display:flex; flex-wrap:wrap; gap:8px; }
     .chart-sources [aria-pressed="true"] { color:var(--gold); border-color:#755e36; background:#2d291f; }
-    .tradingview-widget-container { height:clamp(330px,55vh,475px); width:100%; }
-    .tradingview-widget-container__widget { height:calc(100% - 32px); width:100%; }
+    #tradingview-widget { --plot-height:clamp(540px,72vh,800px); height:calc(var(--plot-height) + 32px); width:100%; }
+    #tradingview-widget .tradingview-widget-container__widget,
+    #tradingview-widget iframe { display:block; width:100%; height:var(--plot-height) !important; }
     .tradingview-widget-copyright { min-height:32px; padding:5px 14px; text-align:center; }
+    .market-orders { padding:0 23px 16px; }
+    .market-orders input { width:100%; }
+    .market-orders summary { cursor:pointer; }
+    .market-orders button { margin-top:8px; }
+    @media(max-width:780px) { #tradingview-widget { --plot-height:clamp(420px,65vh,620px); } }
     [hidden] { display:none !important; }
     @media(max-width:1100px) { .main-grid { grid-template-columns:minmax(0,1fr) 310px; } .metrics { gap:9px; } .metric { padding:16px 14px; } .order-body,.order-head { padding-left:18px; padding-right:18px; } .market-head { padding-left:18px; padding-right:18px; } }
     @media(max-width:780px) { .app { padding:0 16px 24px; } .topbar { height:72px; margin-bottom:19px; } .heading { display:block; } .session-note { margin-top:12px; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .main-grid { grid-template-columns:1fr; } .chart-wrap { height:315px; } .metric-value { font-size:23px; } .order-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; } .field-block { margin-bottom:14px; } .order-label { grid-column:1/-1; } .trade-area { grid-column:1/-1; } }
@@ -236,14 +242,27 @@
         </div>
       </article>
       <aside class="panel" aria-label="Place simulated market order">
-        <div class="order-head"><h2>Place a Paper Order</h2><p>Virtual funds · Simulated quotes</p></div>
+        <div class="order-head"><h2>Place a Paper Order</h2><p id="order-source">Virtual funds · OANDA XAU/USD</p></div>
         <div class="order-body">
           <div class="field-block order-label"><label class="field-label">Order type</label><div class="readonly"><strong>Market order</strong><span>Instant demo execution</span></div></div>
           <div class="field-block"><label for="lots" class="field-label">Volume (Lots)</label><div class="input-wrap"><input id="lots" type="number" min="0.01" max="3" step="0.01" value="0.10" /><span class="input-suffix">lots</span></div><div class="hint">1 lot = 100 troy ounces</div></div>
-          <div class="field-block"><label for="sl" class="field-label">Stop Loss (USD price)</label><div class="input-wrap"><input id="sl" type="number" min="1" step="0.01" placeholder="Optional" aria-describedby="riskHint" /></div></div>
-          <div class="field-block"><label for="tp" class="field-label">Take Profit (USD price)</label><div class="input-wrap"><input id="tp" type="number" min="1" step="0.01" placeholder="Optional" /></div></div>
-          <div class="trade-area"><div class="side-quotes"><span id="bidPrice">Sell at 3,275.24</span><span id="askPrice">Buy at 3,275.56</span></div><div class="trade-buttons"><button class="trade-button sell" id="sellBtn"><span>SELL</span><small>Short gold</small></button><button class="trade-button buy" id="buyBtn"><span>BUY</span><small>Long gold</small></button></div><div class="order-foot" id="riskHint">Paper orders fill at the simulated Bid/Ask shown here.</div></div>
-        </div><div class="risk-note"><strong>How P/L works:</strong> A $1.00 price move with 0.10 lots changes gross P/L by $10.00. Spread affects entry and exit prices.</div>
+          <div class="field-block"><label for="sl" class="field-label">Stop Loss (USD price)</label><div class="input-wrap"><input id="sl" type="number" min="1" step="0.001" placeholder="Optional" aria-describedby="riskHint" /></div></div>
+          <div class="field-block"><label for="tp" class="field-label">Take Profit (USD price)</label><div class="input-wrap"><input id="tp" type="number" min="1" step="0.001" placeholder="Optional" /></div></div>
+          <div class="trade-area"><div class="side-quotes"><span id="bidPrice">Sell at —</span><span id="askPrice">Buy at —</span></div><div class="trade-buttons"><button class="trade-button sell" id="sellBtn" disabled><span>SELL</span><small>Short gold</small></button><button class="trade-button buy" id="buyBtn" disabled><span>BUY</span><small>Long gold</small></button></div><div class="order-foot" id="riskHint">Menunggu quote OANDA.</div></div>
+        </div>
+        <section class="market-orders" id="market-orders" aria-label="Atur harga dan level paper dari chart" lang="id">
+          <label for="risk-distance" class="field-label">Jarak SL dari entry (USD)</label>
+          <div class="input-wrap"><input id="risk-distance" type="number" step="0.001" min="0.001" value="2" /></div>
+          <p class="hint" id="market-levels">TP otomatis 1,5 × jarak SL.</p>
+          <details class="hint">
+            <summary>Masukkan harga chart secara manual</summary>
+            <label for="chart-price" class="field-label" style="margin-top:8px">Harga tengah XAU/USD</label>
+            <div class="input-wrap"><input id="chart-price" type="number" step="0.001" min="1" /></div>
+            <button class="soft-button" id="apply-chart-price">Pakai harga chart</button>
+            <button class="soft-button" id="use-oanda-price">Kembali ke OANDA</button>
+          </details>
+        </section>
+        <div class="risk-note"><strong>How P/L works:</strong> A $1.00 price move with 0.10 lots changes gross P/L by $10.00. Spread affects entry and exit prices.</div>
       </aside>
     </section>
     <section class="panel bottom-panel" aria-label="Trades">
@@ -260,6 +279,7 @@
   <script type="module" src="./market-panel.mjs"></script>
   <script type="module">
     import {HORIZON, PATH_COUNT, simulate} from './scenarios.mjs';
+    import {freshQuote, manualQuote, paperLevels} from './paper-market.mjs';
 
     (() => {
       'use strict';
@@ -280,8 +300,21 @@
       const initialDefaults={tf:1,paused:false,activeTab:'positions',realized:0};
       let state=load(),toastTimer=null;
       let scenarioCandle=null, scenario=null;
+      let view='tradingview', marketSource='oanda', marketStatus='LOADING';
       const save=()=>{try {localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} };
-      const pnl=p=>{const q=quote(state);return (p.side==='BUY'?q.bid-p.entry:p.entry-q.ask)*p.lots*CONTRACT;};
+      const positionQuote = (source, requireFresh = true) => {
+        if (!source) return quote(state);
+        const mark = state.marketMarks?.[source];
+        if (requireFresh && (!freshQuote(mark) || (source === 'oanda' && marketStatus !== 'READY'))) return null;
+        return mark;
+      };
+      const executionPrice=(p,q)=>p.side==='BUY'?q.bid:q.ask;
+      const pnl=p=>{
+        const q=positionQuote(p.source,false);
+        if (!q) return 0;
+        const exit = executionPrice(p,q);
+        return (p.side==='BUY'?exit-p.entry:p.entry-exit)*p.lots*CONTRACT;
+      };
       const usedMargin=()=>state.positions.reduce((sum,p)=>sum+p.margin,0);
       const floating=()=>state.positions.reduce((sum,p)=>sum+pnl(p),0);
       const equity=()=>state.balance+floating();
@@ -290,29 +323,53 @@
       const validate=(side)=>{
         const raw=$('lots').value, lots=Number(raw);
         if(!raw||!Number.isFinite(lots)||lots<.01||lots>3||Math.abs(Math.round(lots*100)-lots*100)>1e-7)return {error:'Enter a volume from 0.01 to 3.00 lots, in steps of 0.01.'};
-        const q=quote(state),entry=side==='BUY'?q.ask:q.bid;
+        const source = view === 'tradingview' ? marketSource : undefined;
+        const q = positionQuote(source);
+        if (!q) return {error:'Tunggu kutipan XAU/USD terbaru sebelum membuat order paper.'};
+        const entry=side==='BUY'?q.ask:q.bid;
         const slRaw=$('sl').value.trim(),tpRaw=$('tp').value.trim();
-        const sl=slRaw===''?null:Number(slRaw),tp=tpRaw===''?null:Number(tpRaw);
+        const plan = source ? paperLevels(q, side, Number($('risk-distance').value)) : null;
+        if (source && !plan && (!slRaw || !tpRaw)) return {error:'Masukkan jarak SL yang lebih besar dari spread, atau isi kedua level secara manual.'};
+        const sl=slRaw===''?(plan?.sl ?? null):Number(slRaw),tp=tpRaw===''?(plan?.tp ?? null):Number(tpRaw);
         if((sl!==null&&(!Number.isFinite(sl)||sl<=0))||(tp!==null&&(!Number.isFinite(tp)||tp<=0)))return {error:'Enter positive stop-loss and take-profit prices.'};
         if(side==='BUY'&&((sl!==null&&sl>=q.bid)||(tp!==null&&tp<=entry)))return {error:'For BUY, stop loss must be below the current bid and take profit above entry.'};
         if(side==='SELL'&&((sl!==null&&sl<=q.ask)||(tp!==null&&tp>=entry)))return {error:'For SELL, stop loss must be above the current ask and take profit below entry.'};
         const margin=entry*lots*CONTRACT/LEVERAGE;
         if(freeMargin()<margin)return {error:'Insufficient available demo margin. Try a smaller lot size.'};
-        return {lots,entry,sl,tp,margin};
+        return {lots,entry,sl,tp,margin,source,openedAt:q.time ?? state.timestamp};
       };
       const trade=side=>{
         const order=validate(side);if(order.error)return pop(order.error,true);
         const id=state.nextId++;
-        state.positions.unshift({id,side,lots:order.lots,entry:order.entry,sl:order.sl,tp:order.tp,margin:order.margin,openedAt:state.timestamp});
+        state.positions.unshift({id,side,...order});
         save();render();pop(`${side} #${id} opened · ${fmt(order.lots)} lots at ${fmt(order.entry)}`);
       };
       const closeTrade=(id,reason='Manual close')=>{
         const idx=state.positions.findIndex(p=>p.id===id);if(idx<0)return;
-        const p=state.positions[idx],result=pnl(p),exit=p.side==='BUY'?quote(state).bid:quote(state).ask;
+        const p=state.positions[idx],q=positionQuote(p.source);
+        if (!q) return pop('Kutipan terbaru untuk posisi ini belum tersedia.',true);
+        const result=pnl(p),exit=executionPrice(p,q);
         state.positions.splice(idx,1);state.balance+=result;state.realized+=result;
-        state.history.unshift({...p,exit,pnl:result,closedAt:state.timestamp,reason});
+        state.history.unshift({...p,exit,pnl:result,closedAt:q.time ?? state.timestamp,reason});
         if(state.history.length>250)state.history.length=250;
         save();render();pop(`Position #${id} closed · ${signed(result)} P/L`);
+      };
+      const checkLevels=(source,q)=>{
+        for(const p of [...state.positions]){
+          if (p.source !== source) continue;
+          const execution=executionPrice(p,q);
+          const slHit=p.sl!==null&&(p.side==='BUY'?execution<=p.sl:execution>=p.sl);
+          const tpHit=p.tp!==null&&(p.side==='BUY'?execution>=p.tp:execution<=p.tp);
+          if(slHit||tpHit)closeTrade(p.id,slHit?'Stop loss':'Take profit');
+        }
+      };
+      const updateMarket=(q)=>{
+        state.marketMarks ??= {};
+        const previous=state.marketMarks[q.source];
+        if (previous && previous.time > q.time) return;
+        state.marketMarks[q.source]=q;
+        if (!state.paused) checkLevels(q.source,q);
+        save();render();
       };
       const tick=()=>{
         if(state.paused)return;
@@ -322,13 +379,7 @@
         state.timestamp+=60000;
         state.candles.push({t:state.timestamp,o:prev,h:Math.max(prev,state.price)+Math.random()*.48,l:Math.min(prev,state.price)-Math.random()*.48,c:state.price});
         if(state.candles.length>MAX_CANDLES)state.candles.shift();
-        const q=quote(state);
-        for(const p of [...state.positions]){
-          const execution=p.side==='BUY'?q.bid:q.ask;
-          const slHit=p.sl!==null&&(p.side==='BUY'?execution<=p.sl:execution>=p.sl);
-          const tpHit=p.tp!==null&&(p.side==='BUY'?execution>=p.tp:execution<=p.tp);
-          if(slHit||tpHit)closeTrade(p.id,slHit?'Stop loss':'Take profit');
-        }
+        checkLevels(undefined,quote(state));
         save();render();
       };
       const setClass=(el,n)=>{el.classList.toggle('pos',n>0);el.classList.toggle('neg',n<0);};
@@ -339,8 +390,29 @@
         $('priceChange').textContent=`${delta<0?'−':'+'}${fmt(Math.abs(delta))} (${pct<0?'−':'+'}${fmt(Math.abs(pct))}%)`;
         setClass($('priceChange'),delta);
         $('bidAsk').textContent=fmt(q.bid)+' / '+fmt(q.ask);
-        $('bidPrice').textContent='Sell at '+fmt(q.bid);$('askPrice').textContent='Buy at '+fmt(q.ask);
+        renderOrder();
         $('pauseBtn').textContent=state.paused?'Resume':'Pause';
+      };
+      const renderOrder=()=>{
+        const market=view==='tradingview';
+        const source=market?marketSource:undefined;
+        const q=positionQuote(source),digits=market?3:2;
+        const buy=q&&market?paperLevels(q,'BUY',Number($('risk-distance').value)):null;
+        const sell=q&&market?paperLevels(q,'SELL',Number($('risk-distance').value)):null;
+        $('bidPrice').textContent='Sell at '+(q?fmt(q.bid,digits):'—');
+        $('askPrice').textContent='Buy at '+(q?fmt(q.ask,digits):'—');
+        const blocked=!q||(market&&(!buy||!sell)&&!($('sl').value&&$('tp').value));
+        $('buyBtn').disabled=$('sellBtn').disabled=blocked;
+        $('sl').placeholder=$('tp').placeholder=market?'Auto':'Optional';
+        $('market-orders').hidden=!market;
+        $('order-source').textContent=market?(source==='chart'?'Paper · Harga chart manual':'Paper · Bid/Ask OANDA XAU/USD'):'Virtual funds · Simulated quotes';
+        $('riskHint').textContent=!market?'Paper orders fill at the simulated Bid/Ask shown here.' :
+          q?(source==='chart'?'Harga chart manual · spread paper 0,320 USD. Valid 60 detik.':'Kutipan OANDA · isi order dan P/L disimulasikan.'):
+          source==='chart'?'Harga manual kedaluwarsa. Masukkan harga chart terbaru.':
+          marketStatus==='NOT_CONFIGURED'?'Feed OANDA belum tersambung. Kamu bisa memasukkan harga chart secara manual.':'Menunggu kutipan OANDA terbaru.';
+        $('market-levels').textContent=buy&&sell?
+          `BUY SL ${fmt(buy.sl,3)} · TP ${fmt(buy.tp,3)} | SELL SL ${fmt(sell.sl,3)} · TP ${fmt(sell.tp,3)}`:
+          'TP otomatis 1,5 × jarak SL. Jarak SL harus lebih besar dari spread.';
       };
       const htmlEscape=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
       const time=t=>new Date(t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -410,8 +482,15 @@
         const head=positions?'<tr><th>Position</th><th>Side</th><th>Volume</th><th>Entry</th><th>Current Exit</th><th>Stop Loss</th><th>Take Profit</th><th>Floating P/L</th><th>Action</th></tr>':'<tr><th>Position</th><th>Side</th><th>Volume</th><th>Entry</th><th>Exit</th><th>Realized P/L</th><th>Reason</th><th>Closed</th></tr>';
         const rows=data.map(p=>{
           const side=`<span class="type-tag type-${p.side.toLowerCase()}">${p.side}</span>`;
-          if(positions){const result=pnl(p),exit=p.side==='BUY'?quote(state).bid:quote(state).ask;return `<tr><td>#${p.id}</td><td>${side}</td><td>${fmt(p.lots)} lots</td><td>${fmt(p.entry)}</td><td>${fmt(exit)}</td><td>${p.sl===null?'—':fmt(p.sl)}</td><td>${p.tp===null?'—':fmt(p.tp)}</td><td class="${result>=0?'pos':'neg'}">${signed(result)}</td><td><button class="close-btn" data-close="${p.id}">Close</button></td></tr>`;}
-          return `<tr><td>#${p.id}</td><td>${side}</td><td>${fmt(p.lots)} lots</td><td>${fmt(p.entry)}</td><td>${fmt(p.exit)}</td><td class="${p.pnl>=0?'pos':'neg'}">${signed(p.pnl)}</td><td>${htmlEscape(p.reason)}</td><td>${time(p.closedAt)}</td></tr>`;
+          const digits=p.source?3:2;
+          const label=p.source==='oanda'?'OANDA':p.source==='chart'?'Chart manual':'Synthetic';
+          const position=`#${p.id} · ${label}`;
+          if(positions){
+            const result=pnl(p),fresh=positionQuote(p.source),mark=positionQuote(p.source,false);
+            const exit=mark?fmt(executionPrice(p,mark),digits):'—';
+            return `<tr><td>${position}</td><td>${side}</td><td>${fmt(p.lots)} lots</td><td>${fmt(p.entry,digits)}</td><td>${exit}${fresh?'':' (last)'}</td><td>${p.sl===null?'—':fmt(p.sl,digits)}</td><td>${p.tp===null?'—':fmt(p.tp,digits)}</td><td class="${result>=0?'pos':'neg'}">${signed(result)}</td><td><button class="close-btn" data-close="${p.id}" ${fresh?'':'disabled'}>Close</button></td></tr>`;
+          }
+          return `<tr><td>${position}</td><td>${side}</td><td>${fmt(p.lots)} lots</td><td>${fmt(p.entry,digits)}</td><td>${fmt(p.exit,digits)}</td><td class="${p.pnl>=0?'pos':'neg'}">${signed(p.pnl)}</td><td>${htmlEscape(p.reason)}</td><td>${time(p.closedAt)}</td></tr>`;
         }).join('');
         $('tableContent').innerHTML=`<table><thead>${head}</thead><tbody>${rows}</tbody></table>`;
       };
@@ -450,15 +529,45 @@
         const price=state.price,y=py(price);
         if(y>=pad.t&&y<=pad.t+ph){ctx.strokeStyle='#edc26c';ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();ctx.setLineDash([]);
           ctx.fillStyle='#f0bf67';ctx.fillRect(pad.l+pw+2,y-10,67,20);ctx.fillStyle='#15202b';ctx.font='bold 11px system-ui,sans-serif';ctx.fillText(fmt(price),pad.l+pw+8,y+1);}
-        for(const p of state.positions.slice(0,3)){
+        for(const p of state.positions.filter(position=>!position.source).slice(0,3)){
           const ey=py(p.entry);if(ey<pad.t||ey>pad.t+ph)continue;ctx.setLineDash([2,4]);ctx.strokeStyle=p.side==='BUY'?'#7edec1a8':'#f99aa8a8';ctx.beginPath();ctx.moveTo(pad.l,ey);ctx.lineTo(pad.l+pw,ey);ctx.stroke();ctx.setLineDash([]);
         }
       };
       const render=()=>{renderNumbers();renderScenarios();renderTable();drawChart();};
+      const clearLevels=()=>{ $('sl').value='';$('tp').value=''; };
+      async function pollMarket() {
+        try {
+          const response=await fetch('/api/oanda-quote',{signal:AbortSignal.timeout(6500)});
+          const data=await response.json();
+          marketStatus=response.ok&&data.status==='READY'?'READY':data.status==='NOT_CONFIGURED'?'NOT_CONFIGURED':'OFFLINE';
+          if (marketStatus==='READY' && data.quote?.source==='oanda' && freshQuote(data.quote)) updateMarket(data.quote);
+          else if (marketStatus==='READY') marketStatus='OFFLINE';
+        } catch { marketStatus='OFFLINE'; }
+        renderOrder();renderTable();
+        setTimeout(pollMarket,marketStatus==='NOT_CONFIGURED'?15000:5000);
+      }
+      document.addEventListener('aurum:chart-view',event=>{
+        if (event.detail!==view) clearLevels();
+        view=event.detail;
+        render();
+      });
+      $('apply-chart-price').addEventListener('click',()=>{
+        const q=manualQuote(Number($('chart-price').value));
+        if (!q) return pop('Masukkan harga XAU/USD yang terlihat di chart.',true);
+        if (marketSource!=='chart') clearLevels();
+        marketSource='chart';
+        updateMarket(q);
+      });
+      $('use-oanda-price').addEventListener('click',()=>{
+        if (marketSource!=='oanda') clearLevels();
+        marketSource='oanda';
+        renderOrder();
+      });
+      for (const id of ['risk-distance','sl','tp']) $(id).addEventListener('input',renderOrder);
       $('buyBtn').addEventListener('click',()=>trade('BUY'));
       $('sellBtn').addEventListener('click',()=>trade('SELL'));
       $('pauseBtn').addEventListener('click',()=>{state.paused=!state.paused;save();render();pop(state.paused?'Simulation paused':'Simulation resumed');});
-      $('resetBtn').addEventListener('click',()=>{if(!window.confirm('Reset your paper account, positions, and trade history?'))return;state=initial();$('lots').value='.10';$('sl').value='';$('tp').value='';save();render();pop('Paper account has been reset.');});
+      $('resetBtn').addEventListener('click',()=>{if(!window.confirm('Reset your paper account, positions, and trade history?'))return;const marks=state.marketMarks;state=initial();state.marketMarks=marks;$('lots').value='.10';clearLevels();save();render();pop('Paper account has been reset.');});
       $('positionsTab').addEventListener('click',()=>{state.activeTab='positions';save();renderTable();});
       $('historyTab').addEventListener('click',()=>{state.activeTab='history';save();renderTable();});
       $('tableContent').addEventListener('click',e=>{const btn=e.target.closest('[data-close]');if(btn)closeTrade(Number(btn.dataset.close));});
@@ -466,7 +575,7 @@
       document.querySelectorAll('[data-tf]').forEach(b=>{const selected=Number(b.dataset.tf)===state.tf;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});
       if(typeof ResizeObserver!=='undefined')new ResizeObserver(drawChart).observe(canvas);
       else window.addEventListener('resize',drawChart);
-      render();setInterval(tick,1500);
+      render();setInterval(tick,1500);pollMarket();
     })();
   </script>
 </body>

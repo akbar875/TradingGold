@@ -95,9 +95,10 @@ paper trading di `/`.
 
 Halaman membuka **TradingView** dengan `OANDA:XAUUSD` sebagai referensi harga
 pasar dan interval awal 1 menit, di dalam layout akun paper yang sama.
-Saldo, formulir order, dan histori posisi paper dipakai bersama oleh tab
-TradingView dan Simulasi paper. Order paper memakai Bid/Ask sintetis yang
-tertera di formulir. Panel riset di bawah chart TradingView menampilkan
+Saldo dan histori posisi paper dipakai bersama oleh tab TradingView dan
+Simulasi paper. Order di tab TradingView memakai Bid/Ask OANDA yang dikonfigurasi
+atau harga chart yang dimasukkan secara manual. Tab Simulasi paper memakai
+Bid/Ask sintetis. Panel riset di bawah chart TradingView menampilkan
 evaluasi historis deep learning dan baseline pada arsip tick Exness.
 Lihat [metode riset](docs/VERCEL_EXNESS_CHART.md#riset-deep-learning-di-tab-tradingview).
 Tab **Exness** menampilkan candle Bid 15 detik

@@ -41,6 +41,7 @@ for (const button of buttons) {
     document.getElementById('paper-actions').hidden = view === 'exness';
     document.getElementById('market-bot').hidden = view !== 'paper';
     if (view === 'tradingview') loadTradingView();
+    document.dispatchEvent(new CustomEvent('aurum:chart-view', {detail: view}));
   });
 }
 

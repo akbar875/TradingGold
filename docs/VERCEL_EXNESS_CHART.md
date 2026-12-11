@@ -13,6 +13,25 @@ TradingView di dalam Exness Terminal menyediakan fitur chart pada platform
 Exness. [Cakupan widget TradingView](https://www.tradingview.com/widget-docs/markets/worldwide/) ·
 [Panduan chart Exness](https://get.exness.help/hc/en-us/articles/360013671560-Exness-Terminal-Trading-guide)
 
+## Harga order paper di tab TradingView
+
+Atur `OANDA_API_TOKEN`, `OANDA_ACCOUNT_ID`, dan `OANDA_ENV=practice` di variabel
+server preview Vercel lalu redeploy untuk memakai Bid/Ask dari endpoint harga
+`XAU_USD`. Opsi `OANDA_ENV=live` memilih host harga live untuk permintaan GET
+saja. Widget TradingView dan API akun bisa menampilkan waktu pembaruan atau
+jenis quote yang berbeda. [Endpoint harga OANDA](https://developer.oanda.com/rest-live-v20/pricing-ep/)
+
+Jika API belum tersambung, buka **Masukkan harga chart secara manual** dan
+masukkan harga tengah yang terlihat di widget. Simulator menambahkan spread
+paper 0,320 USD, sehingga harga BUY dan SELL berjarak ±0,160 USD dari angka itu.
+Kutipan manual kedaluwarsa setelah 60 detik. Kutipan OANDA kedaluwarsa setelah
+20 detik. BUY masuk di Ask dan SELL di Bid. Kolom TP/SL kosong dihitung dari
+jarak SL yang dipilih dengan target 1,5 kali jarak itu. Posisi dinilai dan
+ditutup memakai sumber harga saat posisi dibuat. Jika sumber kedaluwarsa,
+nilai terakhir tetap ditampilkan dan penutupan menunggu kutipan baru. Pemicu
+otomatis mengevaluasi kutipan selama halaman terbuka dan simulasi berjalan.
+Semua fill dicatat sebagai order paper di browser.
+
 ## Riset deep learning di tab TradingView
 
 Tab TradingView menampilkan evaluasi historis `XAUUSDm` dari Exness, sementara
