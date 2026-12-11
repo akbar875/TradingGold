@@ -13,6 +13,30 @@ TradingView di dalam Exness Terminal menyediakan fitur chart pada platform
 Exness. [Cakupan widget TradingView](https://www.tradingview.com/widget-docs/markets/worldwide/) ·
 [Panduan chart Exness](https://get.exness.help/hc/en-us/articles/360013671560-Exness-Terminal-Trading-guide)
 
+## Simulasi harga pasar di tab TradingView
+
+Widget TradingView menyediakan tampilan chart. Panel simulasi mengambil
+candle Bid/Ask `XAU_USD` dari API OANDA secara terpisah. Interval analisis
+tetap M1. Untuk mengaktifkannya di preview yang dilindungi, tambahkan
+`OANDA_API_TOKEN`, `OANDA_ACCOUNT_ID`, dan `OANDA_ENV=practice` sebagai variabel
+server di Vercel, lalu redeploy. Akun OANDA harus menyediakan `XAU_USD`. Opsi
+`OANDA_ENV=live` memakai host data OANDA live melalui permintaan GET candle.
+Kredensial memakai akses server dan API ini tidak melakukan transaksi.
+[Endpoint candle OANDA](https://developer.oanda.com/rest-live-v20/pricing-ep/) ·
+[Autentikasi](https://developer.oanda.com/rest-live-v20/authentication/)
+
+Panel menghitung **2.048 lintasan** untuk 15 menit berikutnya dengan mengambil
+ulang rentang pergerakan harga berurutan dari 120–241 candle M1 yang sudah
+tutup. Dua sisi diuji pada setiap lintasan. Spread memakai selisih Bid/Ask
+di penutupan terakhir dan dianggap tetap dalam lintasan. Urutan TP/SL
+diperiksa pada quote penutupan simulasi per menit, tanpa fill intrabar,
+komisi atau slippage. Simulasi merespons satu arah jika minimal 99% lintasan
+berakhir searah, rata-rata hasil mencapai +0,10 R, dan selisih dari sisi lain
+minimal 0,05 R. Hanya setup terpilih yang menunjukkan entry, TP dan SL.
+Jika data tertunda, histori kurang, atau aturan tidak terpenuhi, tampil **TUNGGU**.
+Ambang 99% mengukur kesepakatan lintasan yang bisa memakai rentang historis
+yang sama. Akurasi pasar membutuhkan uji out-of-sample terpisah.
+
 ## Arsip tanpa kredensial
 
 - **Lihat data screenshot** membuka arsip publik XAUUSDm tanggal 10 Desember
