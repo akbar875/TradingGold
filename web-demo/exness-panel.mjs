@@ -138,15 +138,5 @@ $('file').addEventListener('change', loadCsv);
 $('example').addEventListener('click', loadExample);
 $('cutoff').addEventListener('change', () => { if ($('file').files.length) loadCsv(); });
 $('refresh').addEventListener('click', () => { $('file').value = ''; loadFeed(); });
-const switchView = document.getElementById('switch-view');
-switchView.addEventListener('click', () => {
-  const paper = !$('view').hidden;
-  $('view').hidden = paper;
-  document.getElementById('paper-view').hidden = !paper;
-  document.getElementById('paper-actions').hidden = !paper;
-  document.getElementById('view-caption').textContent = paper ? 'XAU/USD · Simulasi paper' : 'XAU/USD · Exness';
-  switchView.textContent = paper ? 'Kembali ke chart Exness' : 'Buka simulasi paper';
-  switchView.setAttribute('aria-pressed', String(paper));
-});
 new ResizeObserver(draw).observe(canvas);
 loadFeed();

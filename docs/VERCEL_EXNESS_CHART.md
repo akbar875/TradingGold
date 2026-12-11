@@ -5,6 +5,14 @@ Candle dibentuk dari harga Bid. Ask dan spread tampil bersama Bid sebagai
 quote dari tick yang sama dalam arsip, atau sebagai harga penutupan candle
 yang sama dari API. Mode paper memakai chart sintetis sendiri.
 
+Halaman membuka tab **TradingView** sebagai referensi harga pasar. Widget
+resmi menampilkan `OANDA:XAUUSD`, dengan interval awal 1 menit. Candle dan
+quote pada widget mengikuti feed OANDA. Untuk membandingkan harga akun,
+gunakan tab **Exness** dan cocokkan simbol, waktu, serta jenis harga Bid/Ask.
+TradingView di dalam Exness Terminal menyediakan fitur chart pada platform
+Exness. [Cakupan widget TradingView](https://www.tradingview.com/widget-docs/markets/worldwide/) ·
+[Panduan chart Exness](https://get.exness.help/hc/en-us/articles/360013671560-Exness-Terminal-Trading-guide)
+
 ## Arsip tanpa kredensial
 
 - **Lihat data screenshot** membuka arsip publik XAUUSDm tanggal 10 Desember

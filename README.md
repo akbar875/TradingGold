@@ -93,10 +93,11 @@ preset **Other**, melewati instalasi dependensi, dan menyalin halaman serta
 modul simulasi dari `web-demo/` ke `build/vercel/`. Vercel menyajikan demo
 paper trading di `/`.
 
-Halaman membuka **Chart Exness** dengan candle Bid 15 detik dan Bid/Ask dalam
-USD. **Lihat data screenshot** memuat arsip publik XAUUSDm pada 10 Desember
-2026, sementara pemilih CSV bisa membaca arsip Exness lain langsung di browser.
-**Buka simulasi paper** menampilkan feed sintetis dan akun latihan.
+Halaman membuka **TradingView** dengan `OANDA:XAUUSD` sebagai referensi harga
+pasar dan interval awal 1 menit. Tab **Exness** menampilkan candle Bid 15 detik
+dan Bid/Ask dalam USD. **Lihat data screenshot** memuat arsip publik XAUUSDm
+pada 10 Desember 2026, sementara pemilih CSV membaca arsip Exness lain di
+browser. Tab **Simulasi paper** menampilkan feed sintetis dan akun latihan.
 Lihat [aktivasi feed Exness](docs/VERCEL_EXNESS_CHART.md).
 
 Panel **Monte Carlo** menghitung ulang 2.048 lintasan setiap candle demo 1 menit

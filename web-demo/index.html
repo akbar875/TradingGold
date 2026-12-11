@@ -128,6 +128,11 @@
     .exness-quotes strong { display:block; margin-top:4px; color:var(--text); font-size:22px; }
     .exness-placeholder { display:grid; place-items:center; height:100%; text-align:center; padding:20px; color:var(--muted); font-size:14px; }
     .market-view { margin-bottom:18px; }
+    .chart-sources { display:flex; flex-wrap:wrap; gap:8px; }
+    .chart-sources [aria-pressed="true"] { color:var(--gold); border-color:#755e36; background:#2d291f; }
+    .tradingview-widget-container { height:clamp(370px,65vh,660px); width:100%; }
+    .tradingview-widget-container__widget { height:calc(100% - 32px); width:100%; }
+    .tradingview-widget-copyright { min-height:32px; padding:5px 14px; text-align:center; }
     [hidden] { display:none !important; }
     @media(max-width:1100px) { .main-grid { grid-template-columns:minmax(0,1fr) 310px; } .metrics { gap:9px; } .metric { padding:16px 14px; } .order-body,.order-head { padding-left:18px; padding-right:18px; } .market-head { padding-left:18px; padding-right:18px; } }
     @media(max-width:780px) { .app { padding:0 16px 24px; } .topbar { height:72px; margin-bottom:19px; } .heading { display:block; } .session-note { margin-top:12px; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .main-grid { grid-template-columns:1fr; } .chart-wrap { height:315px; } .metric-value { font-size:23px; } .order-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; } .field-block { margin-bottom:14px; } .order-label { grid-column:1/-1; } .trade-area { grid-column:1/-1; } }
@@ -141,8 +146,23 @@
       <div class="brand"><div class="mark" aria-hidden="true">A</div><div><div class="brand-name">AURUM DESK</div><div class="brand-caption">TRADING TERMINAL</div></div></div>
       <div class="top-actions" id="paper-actions" hidden><span class="pill"><span class="dot"></span>PAPER ACCOUNT</span><button class="soft-button" id="pauseBtn" title="Pause or resume simulated prices">Pause</button><button class="soft-button" id="resetBtn" title="Reset demo account">Reset</button></div>
     </header>
-    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Gold / US Dollar</h1><p class="subtitle" id="view-caption">XAU/USD · Exness</p></div><button class="soft-button" id="switch-view" aria-pressed="false">Buka simulasi paper</button></div>
-    <section class="panel market-view" id="exness-view" aria-labelledby="exness-title" lang="id">
+    <div class="heading"><div><div class="eyebrow">Markets / Precious metals</div><h1>Gold / US Dollar</h1></div></div>
+    <nav class="chart-sources market-view" aria-label="Sumber chart" lang="id">
+      <button class="soft-button" data-chart-view="tradingview" aria-controls="tradingview-view" aria-pressed="true">TradingView</button>
+      <button class="soft-button" data-chart-view="exness" aria-controls="exness-view" aria-pressed="false">Exness</button>
+      <button class="soft-button" data-chart-view="paper" aria-controls="paper-view" aria-pressed="false">Simulasi paper</button>
+    </nav>
+    <section class="panel market-view" id="tradingview-view" aria-labelledby="tradingview-title" lang="id">
+      <div class="market-head">
+        <div class="market-title-row"><div><div class="instrument-title" id="tradingview-title">XAU/USD · TradingView</div><div class="instrument-sub">Feed OANDA · USD · WIB</div></div><span class="market-status">OANDA:XAUUSD</span></div>
+        <p class="hint" id="tradingview-status" role="status" hidden>Widget gagal dimuat. Buka chart TradingView langsung melalui tautan di bawah.</p>
+      </div>
+      <div class="tradingview-widget-container" id="tradingview-widget">
+        <div class="tradingview-widget-container__widget"></div>
+        <div class="tradingview-widget-copyright"><a class="hint" href="https://www.tradingview.com/symbols/XAUUSD/?exchange=OANDA" rel="noopener nofollow" target="_blank">Buka XAU/USD di TradingView</a></div>
+      </div>
+    </section>
+    <section class="panel market-view" id="exness-view" aria-labelledby="exness-title" lang="id" hidden>
       <div class="market-head">
         <div class="market-title-row"><div><div class="instrument-title" id="exness-title">Chart Exness</div><div class="instrument-sub" id="exness-meta">Candle 15 detik · Bid</div></div><span class="market-status" id="exness-source">EXNESS</span></div>
         <p class="hint" id="exness-status" role="status">Memeriksa koneksi Exness…</p>
@@ -219,6 +239,7 @@
   </main>
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
   <script type="module" src="./exness-panel.mjs"></script>
+    <script type="module" src="./chart-views.mjs"></script>
   <script type="module" src="./market-panel.mjs"></script>
   <script type="module">
     import {HORIZON, PATH_COUNT, simulate} from './scenarios.mjs';
