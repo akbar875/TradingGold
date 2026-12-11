@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "mkdir -p build/vercel && cp web-demo/index.html web-demo/*.mjs web-demo/scalping-research.json build/vercel/",
+  "functions": {"api/market-refresh.mjs": {"maxDuration": 45}},
+  "outputDirectory": "build/vercel"
+}

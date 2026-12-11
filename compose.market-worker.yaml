@@ -1,0 +1,37 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 5g
+    logging:
+      driver: local
+      options: {max-size: "5m", max-file: "2"}
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+
+  market-worker:
+    image: node:22-alpine
+    init: true
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 192m
+    logging:
+      driver: local
+      options: {max-size: "5m", max-file: "2"}
+    stop_grace_period: 110s
+    depends_on:
+      - ollama
+    working_dir: /app
+    command: ["node", "market-worker.mjs"]
+    env_file: .env.market-worker
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - ./web-demo/server:/app:ro
+
+volumes:
+  ollama-models:

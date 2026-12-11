@@ -85,6 +85,58 @@ snapshot EA opsional. Tab riset membaca laporan backtest lokal, menampilkan
 jurnal trade simulasi, perbandingan empat strategi, dan kurva ekuitas serta
 drawdown. Lihat [setup dashboard dan kontrak input](docs/DASHBOARD_GUIDE.md).
 
+## Demo web di Vercel
+
+Hubungkan proyek Vercel ke repo ini, gunakan root repo sebagai **Root
+Directory**, dan pilih `main` sebagai branch produksi. `vercel.json` memilih
+preset **Other**, melewati instalasi dependensi, dan menyalin halaman serta
+modul simulasi dari `web-demo/` ke `build/vercel/`. Vercel menyajikan demo
+paper trading di `/`.
+
+Halaman membuka **TradingView** dengan `OANDA:XAUUSD` sebagai referensi harga
+pasar dan interval awal 1 menit, di dalam layout akun paper yang sama.
+Saldo dan histori posisi paper dipakai bersama oleh tab TradingView dan
+Simulasi paper. Order di tab TradingView memakai Bid/Ask OANDA yang dikonfigurasi
+atau harga chart yang dimasukkan secara manual. Tab Simulasi paper memakai
+Bid/Ask sintetis. Panel riset di bawah chart TradingView menampilkan
+evaluasi historis deep learning dan baseline pada arsip tick Exness.
+Lihat [metode riset](docs/VERCEL_EXNESS_CHART.md#riset-deep-learning-di-tab-tradingview).
+Tab **Exness** menampilkan candle Bid 15 detik
+dan Bid/Ask dalam USD. **Lihat data screenshot** memuat arsip publik XAUUSDm
+pada 10 Desember 2026, sementara pemilih CSV membaca arsip Exness lain di
+browser. Tab **Simulasi paper** menampilkan feed sintetis dan akun latihan.
+Lihat [aktivasi feed Exness](docs/VERCEL_EXNESS_CHART.md).
+
+Panel **Monte Carlo** menghitung ulang 2.048 lintasan setiap candle demo 1 menit
+tutup. Tiap lintasan mengambil satu rentang 15 perubahan harga berurutan dari
+maksimal 240 perubahan harga terakhir. Panel menampilkan persentase lintasan
+yang berakhir naik, turun, atau datar. Untuk BUY dan SELL, panel menampilkan
+entry, SL, TP, rasio imbalan/risiko, serta persentase lintasan yang mencapai TP
+lebih dulu, SL lebih dulu, atau tidak mencapai keduanya. Perhitungan level
+memakai pergerakan harga terkini dan spread simulasi dengan target imbalan
+sekitar 1,5 kali jarak SL. Pemilihan timeframe chart hanya mengubah tampilan.
+
+Di atas chart, status scalping demo menampilkan **BOLEH MASUK BUY**,
+**BOLEH MASUK SELL**, atau **TUNGGU**. Status memakai rata-rata hasil lintasan
+setelah spread demo, dibagi jarak entry ke SL (1 R). Simulasi memakai quote
+pertama yang melewati SL atau TP, atau quote terakhir pada menit ke-15 jika
+keduanya belum tersentuh. Status masuk perlu rata-rata minimal +0,10 R dan
+keunggulan minimal 0,05 R atas sisi lain. Ambang ini adalah parameter demo
+yang belum divalidasi dengan data broker.
+
+Klik **Use BUY levels** atau **Use SELL levels** untuk menyalin SL dan TP
+ke formulir. Posisi paper baru dibuka setelah pengguna menekan BUY atau SELL.
+Demo memakai feed sintetis di browser. Dashboard monitoring MT5 dijalankan
+secara lokal sesuai panduan di atas.
+
+Panel **Bot AI · Pemantauan XAU/USD** membaca snapshot tren dan berita yang
+diperbarui oleh penjadwal dengan Qwen terkelola atau worker Qwen/Ollama di
+host yang terus aktif. Lihat [setup bot](docs/VERCEL_MARKET_BOT.md).
+
+Jika URL branch `*-git-main-*.vercel.app` meminta login, buka deployment dengan
+akun yang punya akses ke proyek. Gunakan domain produksi untuk akses publik
+setelah memastikan deployment dari commit terbaru sudah dipromosikan.
+
 ## Struktur
 
 ```text
@@ -102,8 +154,8 @@ data/logs/models/  direktori runtime; isinya diabaikan Git
 Dokumen asli dan baseline tetap di root, tanpa perubahan. `README_ID.md` adalah
 panduan **v2 historis**; file yang disebut di sana belum tentu tersedia.
 `aurum_ai.py` belum dimigrasikan ke v3 dan tidak dijalankan oleh CLI baru.
-`xauusd-trading-demo.html` adalah simulasi paper trading terpisah, bukan dashboard
-live. Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
+`xauusd-trading-demo.html` menyimpan demo paper trading historis.
+Lihat [audit](docs/BASELINE_AUDIT.md) dan [arsitektur](docs/ARCHITECTURE.md).
 
 Audit EA dan bridge Python bisa diekspor secara lokal ke CSV atau JSONL.
 Lihat [panduan jurnal audit](docs/AUDIT_JOURNAL.md) untuk filter dan korelasi ID.
