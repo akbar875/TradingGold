@@ -36,8 +36,11 @@ for (const button of buttons) {
       item.setAttribute('aria-pressed', String(selected));
       document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
     }
-    document.getElementById('paper-actions').hidden = button.dataset.chartView !== 'paper';
-    if (button.dataset.chartView === 'tradingview') loadTradingView();
+    const view = button.dataset.chartView;
+    document.getElementById('desk-view').hidden = view === 'exness';
+    document.getElementById('paper-actions').hidden = view === 'exness';
+    document.getElementById('market-bot').hidden = view !== 'paper';
+    if (view === 'tradingview') loadTradingView();
   });
 }
 
