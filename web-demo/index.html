@@ -157,23 +157,19 @@
         <div class="market-title-row"><div><div class="instrument-title" id="tradingview-title">XAU/USD · TradingView</div><div class="instrument-sub">Feed OANDA · USD · WIB</div></div><span class="market-status">OANDA:XAUUSD</span></div>
         <p class="hint" id="tradingview-status" role="status" hidden>Widget gagal dimuat. Buka chart TradingView langsung melalui tautan di bawah.</p>
       </div>
-      <section class="scalp-signal" id="tv-signal" data-decision="WAIT" aria-labelledby="tv-signal-title" style="margin-bottom:16px">
-        <span class="chart-caption" id="tv-signal-title">Scalping · Simulasi harga pasar OANDA M1</span>
-        <strong id="tv-decision" aria-live="polite">TUNGGU</strong>
-        <p class="hint" id="tv-reason">Memeriksa histori candle tertutup…</p>
-        <div id="tv-evidence" hidden>
-          <p class="hint" id="tv-time"></p>
-          <p class="scenario-direction"><span class="pos" id="tv-up"></span><span class="neg" id="tv-down"></span><span id="tv-flat"></span></p>
+      <section class="scenario-panel" aria-labelledby="research-title" style="margin-top:16px">
+        <h2 id="research-title">Riset deep learning XAU/USD</h2>
+        <p class="hint" id="research-status" role="status">Memuat hasil evaluasi historis…</p>
+        <div id="research-results" hidden>
+          <p class="hint" id="research-period"></p>
+          <div class="table-scroll" style="margin-top:12px">
+            <table aria-label="Perbandingan model pada data uji historis">
+              <thead><tr><th>Model</th><th>Akurasi</th><th>Macro-F1</th><th>Log loss</th><th>Posisi uji</th><th>Rata-rata USD/oz</th></tr></thead>
+              <tbody id="research-metrics"></tbody>
+            </table>
+          </div>
+          <p class="hint">Rata-rata hasil posisi historis memperhitungkan spread Bid/Ask. Komisi dan slippage belum dihitung.</p>
         </div>
-        <div class="scenario-plan" id="tv-plan" hidden style="margin-top:12px">
-          <dl class="scenario-levels">
-            <div><dt>Entry indikatif</dt><dd id="tv-entry"></dd></div>
-            <div><dt>Stop Loss (SL)</dt><dd id="tv-sl"></dd></div>
-            <div><dt>Take Profit (TP)</dt><dd id="tv-tp"></dd></div>
-          </dl>
-          <p class="hint" id="tv-outcomes"></p>
-        </div>
-        <p class="hint">99% adalah ambang kesepakatan skenario. Akurasi pasar belum terverifikasi.</p>
       </section>
       <div class="tradingview-widget-container" id="tradingview-widget">
         <div class="tradingview-widget-container__widget"></div>
@@ -258,7 +254,7 @@
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
   <script type="module" src="./exness-panel.mjs"></script>
     <script type="module" src="./chart-views.mjs"></script>
-    <script type="module" src="./tradingview-signal.mjs"></script>
+    <script type="module" src="./scalping-research.mjs"></script>
   <script type="module" src="./market-panel.mjs"></script>
   <script type="module">
     import {HORIZON, PATH_COUNT, simulate} from './scenarios.mjs';

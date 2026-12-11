@@ -94,9 +94,9 @@ modul simulasi dari `web-demo/` ke `build/vercel/`. Vercel menyajikan demo
 paper trading di `/`.
 
 Halaman membuka **TradingView** dengan `OANDA:XAUUSD` sebagai referensi harga
-pasar dan interval awal 1 menit. Panel di atas chart memakai 2.048 skenario
-per pembaruan dari histori Bid/Ask OANDA M1 ketika API OANDA terhubung.
-Lihat [aturan dan aktivasi panel](docs/VERCEL_EXNESS_CHART.md#simulasi-harga-pasar-di-tab-tradingview).
+pasar dan interval awal 1 menit. Panel riset di atas chart menampilkan
+evaluasi historis deep learning dan baseline pada arsip tick Exness.
+Lihat [metode riset](docs/VERCEL_EXNESS_CHART.md#riset-deep-learning-di-tab-tradingview).
 Tab **Exness** menampilkan candle Bid 15 detik
 dan Bid/Ask dalam USD. **Lihat data screenshot** memuat arsip publik XAUUSDm
 pada 10 Desember 2026, sementara pemilih CSV membaca arsip Exness lain di

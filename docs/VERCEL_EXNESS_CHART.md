@@ -13,29 +13,38 @@ TradingView di dalam Exness Terminal menyediakan fitur chart pada platform
 Exness. [Cakupan widget TradingView](https://www.tradingview.com/widget-docs/markets/worldwide/) ·
 [Panduan chart Exness](https://get.exness.help/hc/en-us/articles/360013671560-Exness-Terminal-Trading-guide)
 
-## Simulasi harga pasar di tab TradingView
+## Riset deep learning di tab TradingView
 
-Widget TradingView menyediakan tampilan chart. Panel simulasi mengambil
-candle Bid/Ask `XAU_USD` dari API OANDA secara terpisah. Interval analisis
-tetap M1. Untuk mengaktifkannya di preview yang dilindungi, tambahkan
-`OANDA_API_TOKEN`, `OANDA_ACCOUNT_ID`, dan `OANDA_ENV=practice` sebagai variabel
-server di Vercel, lalu redeploy. Akun OANDA harus menyediakan `XAU_USD`. Opsi
-`OANDA_ENV=live` memakai host data OANDA live melalui permintaan GET candle.
-Kredensial memakai akses server dan API ini tidak melakukan transaksi.
-[Endpoint candle OANDA](https://developer.oanda.com/rest-live-v20/pricing-ep/) ·
-[Autentikasi](https://developer.oanda.com/rest-live-v20/authentication/)
+Tab TradingView menampilkan evaluasi historis `XAUUSDm` dari Exness, sementara
+widget menampilkan chart OANDA. Monte Carlo 2.048 skenario ada di tab
+**Simulasi paper**. Panel riset berisi metrik historis dan tidak membuat sinyal
+atau order untuk chart saat ini.
 
-Panel menghitung **2.048 lintasan** untuk 15 menit berikutnya dengan mengambil
-ulang rentang pergerakan harga berurutan dari 120–241 candle M1 yang sudah
-tutup. Dua sisi diuji pada setiap lintasan. Spread memakai selisih Bid/Ask
-di penutupan terakhir dan dianggap tetap dalam lintasan. Urutan TP/SL
-diperiksa pada quote penutupan simulasi per menit, tanpa fill intrabar,
-komisi atau slippage. Simulasi merespons satu arah jika minimal 99% lintasan
-berakhir searah, rata-rata hasil mencapai +0,10 R, dan selisih dari sisi lain
-minimal 0,05 R. Hanya setup terpilih yang menunjukkan entry, TP dan SL.
-Jika data tertunda, histori kurang, atau aturan tidak terpenuhi, tampil **TUNGGU**.
-Ambang 99% mengukur kesepakatan lintasan yang bisa memakai rentang historis
-yang sama. Akurasi pasar membutuhkan uji out-of-sample terpisah.
+- Arsip Exness diubah menjadi candle M1 Bid/Ask. Model menerima return
+  midpoint, range dan spread relatif dari 24 candle tertutup. Input dan label
+  tidak menyeberangi menit yang hilang atau batas hari UTC.
+- Deep MLP memiliki tiga lapisan tersembunyi berukuran 64, 32, 16. Skala fitur
+  dipelajari dari training. Pembelajaran tanpa shuffle dengan early stopping
+  berdasarkan log loss validasi. Regresi logistik dan kelas mayoritas dipakai
+  sebagai pembanding pada sampel uji yang sama.
+- Uji awal memakai satu sesi pada 10 Desember 2026. Data latih 00.00–07.00,
+  validasi 07.00–10.00, dan uji 10.00–13.00 UTC. Jendela input dan label
+  dibentuk di dalam masing-masing blok. Evaluasi menghitung akurasi,
+  macro-F1, log loss, dan hasil per posisi.
+  Ambang label BUY/SELL memakai hasil positif setelah spread saat masuk pada
+  penutupan M1 berikutnya dan keluar 15 menit kemudian. Selain itu label WAIT.
+  Perhitungan P/L menghindari posisi yang tumpang tindih. Sampel klasifikasi
+  bisa bertumpang tindih. Komisi, slippage, dan eksekusi nyata belum diuji.
+- Hanya ringkasan agregat yang dipublikasikan di Vercel. Untuk mengulang,
+  simpan arsip ZIP Exness `XAUUSDm` tanggal 10 Desember 2026 dalam folder data
+  yang diabaikan Git dan jalankan dengan dependensi proyek `[ml]`.
+
+  ```powershell
+  python scripts/research_scalping.py data/XAUUSDm-2026-12-10.zip web-demo/scalping-research.json
+  ```
+
+  [Exness Tick History](https://www.exness.com/tick-history/) ·
+  [Validasi deret waktu](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html)
 
 ## Arsip tanpa kredensial
 
